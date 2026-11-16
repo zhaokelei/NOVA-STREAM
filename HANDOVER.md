@@ -1,0 +1,93 @@
+# NOVA STREAM 接手说明（AI 交接文档）
+
+> **本文档是 AI 编程助手之间的交接凭证。** 每完成一个任务，必须在「任务进度日志」追加记录（做了什么/怎么实现的/为什么），并与代码一起提交推送。接手时先通读全文再动手。
+
+---
+
+## 一、项目是什么
+
+NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转码 HLS → 前台浏览/详情/播放。对标参考过 kyoo.5t.pw 的详情页风格。
+
+- **前端控制器路由**：`/` 首页（首次访问 302 到 `/guide` 语言引导页，cookie `nova_seen`）、`/guide`、`/info/s/<slug>`（剧集详情）、`/info/v/<slug>`（单片详情）、`/watch/s/<slug>?ep=N`（剧集播放）、`/watch/v/<slug>`（单片播放）、`/spartacus`（legacy 重定向到 info）、`/admin` 后台、`/api/public.php`、`/api/admin.php`
+- **运行环境**：单台服务器（宝塔面板），nginx + php-fpm(8.2, 用户 `www`)。两个 vhost 同时指向同一代码：`tv.5t.pw`（443, Let's Encrypt）与 `130.94.53.180:8090`。**改 nginx/PHP 配置必须两边同步**。
+- **凭据**：后台与 SSH 凭据不在本仓库（安全），向部署方索取。
+
+## 二、技术架构与关键实现
+
+### 1. 数据层
+- **SQLite 单文件** `data/nova.db`（WAL 模式）。选 SQLite 是有意的：单机站、读多写少、备份即复制文件、不占常驻内存（服务器曾装 MySQL 空跑 167MB 已停用，勿再装回）。
+- **表**：`series`（slug/titles/episodes/tmdb_id/cast_json/featured…）、`videos`（含 series_id、episode_no、status、duration、tmdb 字段、featured）、`settings`（k/v：tmdb_token、site_title、site_tagline、site_accent、site_icon、scraper_source、ai_* 等）。
+- **多语言内容**：`title_i18n` / `overview_i18n` JSON 列（9 语言 map），`nova_field()` 解析优先级：目标语言 → en → 旧 `*_native` → `*_en`；一旦有 JSON map 就不再回退 `*_native`。
+- **schema 迁移**：`bootstrap.php` 内置，靠 `data/.schema` 版本号幂等执行。**改迁移内容必须 bump 版本号**（当前 `2026-11-17-3`），否则线上不会执行新迁移（踩过坑）。
+
+### 2. i18n（UI 文案）
+- **唯一来源 `tools/make_i18n.py`** → 生成 `i18n/{lang}.json`。**永远不要手改 JSON**。9 语言：zh/en/ja/ko/es/fil(菲律宾伊利甘)/ja/ko/fr/de/ru。
+- `admin.*` 键归 ADMIN 字典管（非中英语言复用 en）。新增文案：在生成器里加 → 运行 `python tools/make_i18n.py` → 部署。
+- 播放器文案：ArtPlayer 只内置 en/zh-cn，用 `lib/art_i18n.php` 注入 8 语言。
+
+### 3. 转码链路
+- PHP-FPM 被**宝塔禁用了 exec/shell_exec/proc_open**——请求内不能 spawn ffmpeg。所以上传完成只写队列文件（`data/queue`），由 **systemd 服务 `nova-worker`**（`lib/worker.sh` + `lib/process.php`，CLI 可 exec）串行处理。
+- 策略：`ffmpeg -c copy` 原画质切片（不重编码）+ 25% 处抓封面 + `nova_derived_images()` 出 wide/thumb + ffprobe 回填时长/分辨率。产物：`hls/<slug>/index.m3u8`+TS。
+- 转码完成后调 `nova_scraper_autoid_any()` 自动刮削元数据（失败不影响任务）。
+
+### 4. 刮削系统（`lib/scraper.php`）
+- **四源抽象**，settings 表 `scraper_source` 切换，统一 search 返回形状 `{id,type,title,original,year,overview,poster,rating}`：
+  - `tmdb`（默认）：`lib/tmdb.php`。**坑：搜索 query 带年份会返回 0 结果**，必须拆出用 `year`/`first_air_date_year` 参数（`nova_tmdb_split_year`）。文件名清洗去 release 组尾巴。token 优先 DB settings，`config.php` 常量兜底（**勿提交真实 token**）。
+  - `tvmaze`：免 key 仅剧集，宽图当 backdrop 用，分集 `episodebynumber`。
+  - `omdb`：需免费 key（settings `omdb_key`），IMDb 数据，竖海报。
+  - `ai`：DeepSeek（OpenAI 兼容），按文件名生成 9 语言元数据，严格 JSON 输出。**默认关闭**（`ai_enabled`），`ai_key` 已存 DB。`nova_ai_models()` 实时拉取 `{ai_base}/models` 真实模型列表（2026-11 实测：deepseek-flash / deepseek-v4-pro）。AI 也是其他源搜索失败时的兜底。
+- 手动匹配：后台弹窗走 `scraper_search`/`scraper_apply`（各源 id 形状不同，TVMaze 用 showId、OMDb 用 imdbID）。
+- **坑：新增 GET 类 admin API action 必须加进 `nova_require_admin()` 的 `$readOnly` 白名单**，否则 403 csrf。
+
+### 5. 前台页面
+- **详情页**（`templates/info.php`）：backdrop 模糊大图 + 竖海报 + 标题/原名 + 年份/类型/评分/时长 pill + 简介 + cast rail（头像本地化到 `media/cast/`）+ 分集网格（每集时长）。
+- **首页 hero**：精选内容全宽 backdrop 轮播（`hero-slide`，8s 自动切换、hover 暂停、圆点导航，`app.js` 实现）；精选=后台列表 ★ 星标（`featured_toggle` API，series/videos 各有 `featured` 列，最多展示 6 个；无精选回退最新内容）。**剧集内单集不能单独设精选（设计如此）**。
+- **播放器**：自托管 ArtPlayer 5.4.0 + hls.js，**必须优先 hls.js**（iOS 才走原生 HLS），否则拿不到码率/缓冲遥测。视频信息面板 `#vi-panel` 对齐 YouTube Stats for nerds；ArtPlayer 自带 `.art-info` 已隐藏，右键菜单入口 `nova-info`。**右键菜单项类名是 `.art-contextmenu-x`（不是 `-item`）**。
+- **续播坑**：`switchUrl()` 会把 currentTime 归零且回调注册更晚，必须 `setTimeout(applyResume, 40)`。
+
+### 6. 后台
+- 登录 + CSRF（写操作带 `X-NOVA-CSRF`，GET 只读白名单例外）。
+- 仪表盘：`server_stats` API（`/proc` 双采样 CPU/每核/网速、meminfo、mounts、loadavg），前端 3 秒轮询，SVG 折线图 60 点环形缓冲（零依赖手绘），宝塔式环形仪表卡（点击弹详情浮层）。**Inode/top 进程做不了**——FPM 禁 exec，只能读 /proc；如需可挂 nova-worker。
+- 设置弹窗：站点标题/副标题/主题色/品牌图标（data URI）+ TMDB token + 刮削源/OMDb key + AI 开关/Key/Base/模型下拉（可「读取列表」拉真实模型，自定义模型输入框）。
+- 站点设置生效链：`nova_site_settings()`（每请求 static 缓存）→ head.php 注入 title/og/favicon/`<style>:root{--accent}` → 顶栏 brand/foot/home 同步。主题色选默认值 `#ff4757` 时会删 DB 键还原。
+
+### 7. 部署与验证（工作区 `server_deploy/`，不在仓库内）
+- `deploy_web.py`：压缩 + 6 路并行 + 增量 manifest，约 8–13 秒；`--no-conf` 跳过 nginx/PHP lint（**改了 PHP 就带 conf 跑一次拿 lint**）、`--no-seed` 跳种子、`--force` 全量。SSH 走本地代理 `127.0.0.1:10999`（`SSH_NO_PROXY=1` 直连）。
+- `remote.py`：stdin 执行远程 shell。`wbaudit.js` 多视口溢出审计；`_admin_test.js` 后台浏览器冒烟测试（`node _admin_test.js zh-CN`）；`_ctx_test.js` 播放器右键菜单测试。
+- **本地 headless 浏览器 DNS/代理受限**，页面验证改用服务端 curl/HTML 检查（踩过坑）。
+
+## 三、已知坑速查（踩过的都在这）
+
+1. `.modal{display:grid}` 会盖过 `hidden` 属性 → 全局 `[hidden]{display:none!important}` 已加，新组件依赖这条。
+2. **CSS/JS 改动必须 bump `NOVA_ASSET_VER`**（config.php），否则浏览器缓存旧资源。
+3. 手机端隐藏 ArtPlayer 控制条按钮必须 `!important`（注入样式更具体）。
+4. TMDB 搜索带年份 → 0 结果；斯巴达克斯正确 ID **46296**（1402 是行尸走肉）。
+5. TMDB 应用逻辑只在 poster/backdrop 为空时下载封面；`nova_tmdb_download_image` 目标文件已存在(>2KB)会跳过。想换旧海报先清空 DB 字段。
+6. 新 GET action 忘加 `$readOnly` 白名单 → 403。
+7. make_i18n.py 校验：admin.* 键单独归 ADMIN 字典，别放进 CORE_KEYS 校验。
+8. Jellyfin（jellyfin.5t.pw，已 stop+disable 但文件保留）：品牌 calix；12.4 API 认证头用 `Authorization`；UI 语言存 localStorage `<userId>-language`；静态资源 base `/web/`。**用户明确不要 Jellyfin HLS**（12.4 对 HTTP strm 用 libx264 重编码 CPU 爆炸），只留 MP4 Direct Play。
+9. 防盗链（Referer 白名单）只加在媒体 location，不要加到页面 location。
+10. 服务器 swappiness 已调 10；MySQL 已停（无业务库）；grep 线上 JSON 键注意 `admin.` 前缀；`/admin` curl 默认协商英文，验证中文要带 `Accept-Language`。
+
+## 四、当前状态（2026-11-16）
+
+- 线上：tv.5t.pw 全功能运行；1 部演示剧集（斯巴达克斯 13 集，TMDB 46296，9 语言已 seed）。
+- 已实现完整：详情页体系、精选轮播、站点设置（标题/图标/主题色）、多刮削源 + DeepSeek AI（默认关）、企业级仪表盘（3s 采样）、9 语言、队列转码。
+- 仓库：github.com/zhaokelei/NOVA-STREAM（私有）。**config.php 的 TMDB token 已清空占位**，真实 token 在线上 DB settings。
+- 服务器侧：Jellyfin 与 MySQL 已停用（文件保留，可 systemctl start 恢复）；swap 已清；swappiness=10。
+- 服务器上跑着与本项目无关的其他服务（fastapi/mysqld容器/next-server/x-ui/traefik 等），**不要动它们**。
+
+## 五、待办候选（接手后可做）
+
+- Inode/CPU top 进程详情（挂 nova-worker 实现）
+- 播放历史/续播列表 API（前端已有续播能力，缺跨会话记录）
+- 弹幕/评论（需先评估 SQLite 写并发）
+- 上传页前端进度优化、断点续传
+- 移动端 PWA manifest
+
+## 六、任务进度日志（每次任务完成后追加，勿删旧条目）
+
+### 2026-11-16 初始交接
+- 完成上述全部功能并上线（详见第二、四节）。源码首次提交 `987dda2` 推送至私有仓库，README + 本文档入库。
+- 服务器运维：停止 Jellyfin（用户决定弃用其 HLS）；查明「内存充足却用 swap」根因（换出冷页不会自动换回，fastapi/mysqld 占 540MB），清空 swap 并 swappiness 60→10 持久化；停用空跑 MySQL。
+- 上传 GitHub 前安全清理：config.php 真实 TMDB token → 空占位；验证无密码/密钥入库；.gitignore 排除 data/。
