@@ -278,3 +278,12 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - **ArtPlayer 自身语言不跟随**：静态壳里 `NOVA.artLang` 固定 `zh-cn`、`NOVA.art18n` 是空对象（ArtPlayer 只内置 en + zh-cn）。新增 `assets/art-i18n.js`（从 `lib/art_i18n.php` 导出，8 语言 × 36 键），gray.js 的 `syncNova()` 在每次启动/切语言时写入 `NOVA.lang / i18n / artLang / art18n`。切语言会重建播放器，续播位置由原有 resume 机制接管。
 - **信息面板没有关闭按钮**：`buildInfoPanel()` 加了标题条 `.vi-head` + `.vi-x`，点击走 `closeInfo()`（关面板 + 把右键菜单项 `show` 恢复为 true，否则关掉后菜单里再也点不开）。样式写在 `gray.css`。另暴露 `window.__novaToggleInfo(on)` 便于排查。
 - **最大的坑**：`gray.js` 里播放内核写死 `/assets/player.js`、`index.html` 里 v2.js 也是 `/assets/v2.js` —— **这两个都是 PHP 站点的文件**，之前改 Go 自带的 `dist/assets/*` 全部没生效（我一度以为是缓存）。现在统一走 `window.__NOVA_ASSET`（注入 `/go`）+ `/go/assets/...`，Go 前端彻底自包含。
+
+### 2026-11-19 后台采样间隔可配 + Go 进程内存 + 前端彻底去 PHP 依赖
+- **Go 服务内存**：`module/admin/metrics.go` 加 `goRSS()`（读 `/proc/self/status` 的 `VmRSS`），`ServerInfo.GoRSS`（json `go_rss`）随 `/admin/server` 返回；前台在服务器状态里新增一行「Go 服务内存」，与其它指标同一节奏刷新（实测 21 MB）。
+- **刷新间隔可选**：服务器状态卡片头加下拉，六档 1 秒 / 3 秒 / 10 秒 / 30 秒 / 1 分钟 / 5 分钟，默认 3 秒。选择后写 `localStorage['nova:admin:poll']` 并立即重启轮询（`startServerPoll()` 用 `pollMs`），刷新页面仍生效。图表的「1 分 / 3 分 / 10 分」窗口按 `pollMs` 换算点数，间隔变了窗口的真实时长不变。
+- **前端彻底自包含**（用户要求确认没有别的版本掺和）：
+  - `index.html` 里剩下的 `/assets/v2.css`、`/assets/v2/base.css`、`/assets/v2/embla*.js` 全部改到 `/go/assets/...`（dist 里本来就有这些文件），加上之前的 `v2.js`、`player.js`，Go 版不再从 PHP 站点取任何资源。
+  - 侧栏菜单是 `/v2` 抓下来的静态壳，还带着 `/v2/search` 这类真实路径。`gray.js` 新增 `rewriteLegacyLinks()`，启动时统一改写成 `#/search` 等 hash 路由，避免点菜单跳出应用。
+  - 实测首页：绝对链接 **0** 个、`/assets/` 引用 **0** 个、接口前缀 `/go/api`。
+- 卡片头单行化：`.card-h{flex-wrap:nowrap}` + `.mini-sel{width:auto;max-width:100px}`（全局 select 规则会把下拉撑满整行），标题 `white-space:nowrap`，否则「服务器状态」会被挤成两行。
