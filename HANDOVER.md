@@ -262,3 +262,9 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - **总览改成 PHP 后台的样子**：四个圆环（CPU / 内存 / 磁盘 / 负载，`stroke-dashoffset` 过渡）+ CPU/内存折线（每 3 秒采样、60 点窗口）+ 网络速率双线 + 近 14 天上传量柱状图 + 最近上传 + 播放最多，全部手写 SVG，没有图表库。点圆环或「查看详情 →」打开详情弹层。**首次渲染先铺 12 个当前值**，否则第一屏图是空白（只有 1 个点画不出线，看起来像坏了）。
 - **Go 前端转正式版**：nginx 加 `location = /` 反代到 8082，`tv.5t.pw/` 现在直接是 Go 前端（hash 路由，不需要额外 path）；`/go/` 仍保留可直接访问。接口前缀改由服务端注入 `window.__NOVA_API="/go/api"`，前端优先读它，不再靠路径猜。顶栏、抽屉、设置页里所有「返回旧版」入口全部移除（HTML 里删掉 + `stripOldVersionLinks()` 兜底清理）。
 - **已知差异（PHP 有、Go 暂未迁）**：站点主题色 `site_accent`、自定义品牌图标上传 `site_icon` —— 这两项依赖 PHP 模板渲染，Go 是静态 SPA，要做得先加公开配置接口。目前仍可在 PHP 后台 `/admin` 改，两个版本共用同一张 `settings` 表。
+
+### 2026-11-19 /admin 切到 Go 后台 + 图表自定义
+- **为什么之前 /admin 还是老后台**：上一轮只把根路径 `/` 指到了 Go，`/admin` 仍由 PHP 站点处理（`index.php`）。现在 nginx 增加 `location = /admin { return 301 /admin/; }` + `location ^~ /admin/ { proxy_pass http://127.0.0.1:8082/admin/; }`，`tv.5t.pw/admin` 就是 Go 后台。后台页面里注入 `window.__NOVA_API="/go/api"`，`admin.js` 优先读它，所以在 `/admin` 前缀下也能打对接口。
+- **PHP 后台已下线**：`/admin/index.php` 不再可达（`^~ /admin/` 会吃掉整个前缀）。需要临时恢复时，把 tv.5t.pw.conf 里 `location ^~ /admin/` 整段注释掉即可。
+- **两个 nginx 坑**：① `enable-php-82.conf` 内部自带 `location ~ [^/]\.php$`，不能嵌在精确 location 里，`nginx -t` 会报 `cannot be inside the exact location`；② `server_bootstrap.sh` 也会把同样的块写进 `nova-stream.conf`（`server_name _` 的兜底站），改完 vhost 记得两边都清，否则一直 -t 失败。
+- **图表自定义**：CPU/内存卡片右上角加「1 分 / 3 分 / 10 分」窗口切换（对应 20/60/200 点，历史缓冲上限提到 200 点），图例改成可点击的按钮，点一下隐藏/显示该曲线（网络图同理）。首绘与 3 秒轮询统一走 `updateCharts()`，切换窗口立即重绘。
