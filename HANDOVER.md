@@ -139,3 +139,16 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 中间宽度坑：`返回旧版` 在 900px 左右被压成两行（中文无空格可断行），加 `shrink-0 whitespace-nowrap` 解决；hero 的移动/平板遮罩是 `<1024px` 生效（`lg:hidden`），此时主按钮是红色 `#E50914` 通栏 + 灰胶囊次按钮，属既定设计，不是错位。
 - 侧栏/抽屉里点「搜索」原本跳旧站 `/#library`，会把用户送出灰度版：改为 `data-focus-search`，点击只关抽屉并把焦点交给顶栏搜索框（`#v2-q`），URL 不变；顶栏表单提交后仍由旧站承接，功能不断链。
 - NOVA_ASSET_VER → 20261118-25。
+
+### 2026-11-18 灰度版 /v2 组件按参考站逐像素量化重做
+- 起因：上一版 /v2 只是"搭出骨架"，尺寸全是目测（侧栏 3rem/16rem 混用、菜单项高度不统一、卡片比例偏方）。这一轮改为对着参考站截图逐个组件量出真实数值再写 CSS，目标是缩小到"看起来是同一套 UI"。
+- 侧栏（`data-slot` 结构不变）：顶栏 4rem；折叠 `--sidebar-width-icon` 3rem、展开 16rem；菜单项高 40px、图标 18px、项间距 8px、圆角 `--radius-md`、左右内边距 8px；选中态 `.is-current` = `bg-sidebar-primary` + 白字，且只在该项出现（之前误把 `data-active` 加到所有项）。设置固定在底部，上方 1px 分隔线，右侧显示 `v2.0.5`。
+- 菜单结构对齐参考站：由「首页/搜索/剧集/影片」改成「主页 / 搜索中心 / 收藏夹 / 观看记录」+ 底部设置，并补上对应路由与视图 `/v2/search`、`/v2/favorites`、`/v2/history`、`/v2/settings`（`templates/v2_search.php|v2_favorites.php|v2_history.php|v2_settings.php`，数据走 `lib/v2.php`：`nova_v2_search_data` / `nova_v2_all_cards`）。
+- 顶栏：内层高 40px、左右 8px；品牌图标 28px 圆角 + 18px 粗体字（≤640px 降到 16px 防挤出）；搜索框 `max-w-[420px] flex-auto`，右侧独立灰色圆按钮；工具区 @ 主题 / 语言 / 返回旧版 三个 favicon 式小按钮，`gap` 收到 4px 以适应 390px 宽。
+- 收藏/历史页：卡片网格复用 `templates/v2_card.php`（2:3 海报、左上角年份、右上角评分徽标、标题两行 line-clamp，hover 图 `scale-110` + 遮罩 + 圆形播放按钮）；空态是"圆形图标 + 标题 + 说明 + 黑底胶囊按钮"的居中块。
+- 手机端抽屉：从 nav 内部挪到 body 级 `fixed` 面板（原来嵌在 `overflow-hidden` 的导航条里，展开会被裁掉/压扁）；面板宽 16rem、顶部 logo+站点名+关闭、下面「主菜单」小标签、四项 40px 行高，底部设置与返回旧版。遮罩 `rgb(0 0 0 / .5)`，点遮罩关闭。
+- 手机端搜索展开态：复刻参考站交互——顶栏左侧变返回箭头，中间是左端圆角的输入框 + 右侧灰色圆按钮，品牌与工具区整体淡出（`opacity-0 pointer-events-none`）；输入框下方弹出「最近搜索」面板，每行 图标+关键词+右侧删除按钮。
+- 踩坑 1：初始化脚本必须放在 `#v2-navinner` **外面**。导航条重建时是 `navinner.innerHTML = ...`，脚本写在里面会被连根清掉，所有交互静默失效。
+- 踩坑 2：用"整段 HTML 正则替换"重建抽屉时，把上一轮刚插进去的 `#v2-mhist` 历史面板节点一起删掉了，JS 里 `if (!btn || !panel || !input || !hist) return;` 于是整段早退——搜索面板点了没反应但控制台无报错。教训：脚本对可选节点要降级处理（`hist` 缺失只跳过历史列表），不要一次性早退。
+- 踩坑 3：历史面板若放在 nav 内会被 `overflow-hidden` 裁掉，参考站用的是 Popover portal；这里同样注入到 body 级 `fixed`，用输入框 `getBoundingClientRect()` 动态定位。
+- NOVA_ASSET_VER → 20261118-30。i18n 新增 `v2.mainMenu`/`v2.recentSearch`/`v2.back`/`v2.searchCenter`/`v2.favTitle` 等 30 余键，全部改 `tools/make_i18n.py` 后重生成 9 种语言（生成器幂等，重跑无 diff）。

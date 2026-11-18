@@ -199,6 +199,7 @@ function nova_v2_detail_data(string $mode, array $row): array
     return [
         'mode'     => $mode,
         'isSeries' => $isSeries,
+        'slug'     => (string) $row['slug'],
         'title'    => nova_field($row, 'title'),
         'overview' => nova_field($row, 'overview'),
         'backdrop' => nova_v2_backdrop($row, $isSeries),
@@ -211,5 +212,120 @@ function nova_v2_detail_data(string $mode, array $row): array
         'episodes' => $eps,
         'related'  => array_slice($others, 0, 12),
         'playUrl'  => $isSeries ? nova_url('watch/s/' . $row['slug']) : nova_url('watch/v/' . $row['slug']),
+    ];
+}
+
+/* =========================================================================
+ * 浏览类页面（搜索中心 / 列表 / 收藏 / 观看记录）共用的数据整理
+ *
+ * 收藏与观看记录没有后端账号体系：原版也是纯前端持久化（zustand persist），
+ * 所以这里只负责把「全部可浏览内容」吐成一份卡片 JSON，让页面自己按
+ * localStorage 里的 slug 组装，不额外增加查询接口。
+ * ========================================================================= */
+
+/** 全部已发布内容，按发布时间倒序。 */
+function nova_v2_all_cards(int $limit = 400): array
+{
+    $series = array_map('nova_v2_card_series', nova_list_series($limit));
+    $films  = array_map('nova_v2_card_video', nova_list_videos($limit));
+    $all    = array_merge($series, $films);
+    usort($all, static fn($a, $b) => $b['ts'] <=> $a['ts']);
+    return $all;
+}
+
+/** 空白页面的兜底文案（内容为空时的提示由模板负责显示）。 */
+function nova_v2_blank(): array
+{
+    return ['mode' => '', 'kind' => '', 'total' => 0, 'items' => [], 'cards' => []];
+}
+
+/**
+ * 列表页：按类型（全部/剧集/单片）与排序（最新/评分/播放量）整理。
+ */
+function nova_v2_list_data(string $type = '', string $sort = 'latest'): array
+{
+    $cards = nova_v2_all_cards();
+
+    if ($type === 'series' || $type === 'video') {
+        $cards = array_values(array_filter($cards, static fn($c) => $c['kind'] === $type));
+    }
+
+    if ($sort === 'rating') {
+        usort($cards, static fn($a, $b) => (float) $b['rating'] <=> (float) $a['rating']);
+    } elseif ($sort === 'views') {
+        usort($cards, static fn($a, $b) => $b['views'] <=> $a['views']);
+    } elseif ($sort === 'title') {
+        usort($cards, static fn($a, $b) => strcmp($a['title'], $b['title']));
+    }
+
+    return [
+        'mode'  => 'list',
+        'type'  => $type,
+        'sort'  => $sort,
+        'items' => $cards,
+        'total' => count($cards),
+        'cards' => $cards,
+    ];
+}
+
+/**
+ * 搜索中心：标题（当前语言 / 英文 / 原名）、简介、类型、演员都能命中。
+ * 关键词按空格拆成多个词，要求**全部命中**（AND），更接近搜索引擎的直觉。
+ */
+function nova_v2_search_data(string $q = '', string $type = ''): array
+{
+    $q = trim($q);
+
+    $rows = [];
+    foreach (nova_list_series(400) as $r) {
+        $rows[] = ['kind' => 'series', 'row' => $r, 'card' => nova_v2_card_series($r)];
+    }
+    foreach (nova_list_videos(400) as $r) {
+        $rows[] = ['kind' => 'video', 'row' => $r, 'card' => nova_v2_card_video($r)];
+    }
+
+    if ($type === 'series' || $type === 'video') {
+        $rows = array_values(array_filter($rows, static fn($x) => $x['kind'] === $type));
+    }
+
+    $items  = [];
+    $needle = [];
+    if ($q !== '') {
+        $needle = array_values(array_filter(preg_split('/\s+/u', mb_strtolower($q)) ?: [], static fn($w) => $w !== ''));
+    }
+
+    foreach ($rows as $x) {
+        if ($needle) {
+            $r = $x['row'];
+            $hay = mb_strtolower(implode(' ', array_filter([
+                (string) ($r['title_en'] ?? ''),
+                (string) ($r['title_native'] ?? ''),
+                (string) ($r['title_zh'] ?? ''),
+                (string) ($x['card']['title'] ?? ''),
+                (string) ($r['overview_en'] ?? ''),
+                (string) ($r['genres'] ?? ''),
+                (string) ($r['cast_json'] ?? ''),
+            ])));
+            $ok = true;
+            foreach ($needle as $w) {
+                if (mb_strpos($hay, $w) === false) {
+                    $ok = false;
+                    break;
+                }
+            }
+            if (!$ok) {
+                continue;
+            }
+        }
+        $items[] = $x['card'];
+    }
+
+    return [
+        'mode'  => 'search',
+        'q'     => $q,
+        'type'  => $type,
+        'items' => $items,
+        'total' => count($items),
+        'cards' => array_column($rows, 'card'),
     ];
 }

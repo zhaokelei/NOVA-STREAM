@@ -170,6 +170,26 @@ if ($path === '/') {
     header('X-Robots-Tag: noindex');
     $view = 'v2_home';
     $data += nova_v2_home_data();
+} elseif ($path === '/v2/list') {
+    header('X-Robots-Tag: noindex');
+    $view = 'v2_list';
+    $data += nova_v2_list_data((string) ($_GET['type'] ?? ''), (string) ($_GET['sort'] ?? 'latest'));
+} elseif ($path === '/v2/search') {
+    header('X-Robots-Tag: noindex');
+    $view = 'v2_search';
+    $data += nova_v2_search_data((string) ($_GET['q'] ?? ''), (string) ($_GET['type'] ?? ''));
+} elseif ($path === '/v2/favorites') {
+    header('X-Robots-Tag: noindex');
+    $view = 'v2_favorites';
+    $data += ['mode' => 'favorites', 'cards' => nova_v2_all_cards()];
+} elseif ($path === '/v2/history') {
+    header('X-Robots-Tag: noindex');
+    $view = 'v2_history';
+    $data += ['mode' => 'history'];
+} elseif ($path === '/v2/settings') {
+    header('X-Robots-Tag: noindex');
+    $view = 'v2_settings';
+    $data += ['mode' => 'settings'];
 } elseif (preg_match('#^/v2/info/s/([a-z0-9\-]+)$#', $path, $m)) {
     header('X-Robots-Tag: noindex');
     $series = nova_get_series($m[1]);

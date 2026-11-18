@@ -108,10 +108,26 @@ $total = (int) ($data['total'] ?? 0);
 </div>
 <?php endif; ?>
 
+<?php
+$railLinks = [
+    'latest' => nova_url('v2/list') . '?sort=latest',
+    'series' => nova_url('v2/list') . '?type=series',
+    'films'  => nova_url('v2/list') . '?type=video',
+    'top'    => nova_url('v2/list') . '?sort=views',
+    'rated'  => nova_url('v2/list') . '?sort=rating',
+];
+?>
 <?php foreach ($rails as $rail): ?>
 <div class="group/carousel" id="rail-<?= h($rail['key']) ?>">
   <div class="px-1">
-    <h2 class="text-primary text-xl font-semibold"><?= h($rail['title']) ?></h2>
+    <div class="flex items-center justify-between gap-2">
+      <h2 class="text-primary text-xl font-semibold"><?= h($rail['title']) ?></h2>
+      <a href="<?= h($railLinks[$rail['key']] ?? nova_url('v2/list')) ?>"
+         class="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs transition-colors">
+        <?= h(t('v2.watchAll')) ?>
+        <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
+    </div>
   </div>
   <div class="pt-2">
     <div class="relative" data-carousel="rail">

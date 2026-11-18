@@ -31,19 +31,20 @@ $boot = [
 $bootJson = json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
     | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
-/** 侧栏菜单项 */
+/** 侧栏菜单项 —— 与 OuonnkiTV SideBar 的 items.content 一致：
+ *  主页 / 搜索中心 / 收藏夹 / 观看记录，底部单独一项「设置」。 */
 $navItems = [
-    ['home',   nova_url('v2'),                  !$isDetail, t('nav.home'),
+    ['home',   nova_url('v2'),           $view === 'v2_home',      t('nav.home'),
      '<path d="M3 10.6 12 3l9 7.6"/><path d="M5.5 9.6V21h13V9.6"/>'],
-    // 搜索项不跳旧站首页：灰度版还没有独立搜索页，点了就地聚焦顶栏搜索框
-    // （顶栏表单提交后仍由旧站 / 处理，功能不断链），避免一次跳转把用户送出灰度版。
-    ['search', '#',                             false,      t('nav.search'),
+    ['search', nova_url('v2/search'),    $view === 'v2_search',    t('v2.searchCenter'),
      '<circle cx="11" cy="11" r="7.5"/><path d="M16.6 16.6 21 21"/>'],
-    ['series', nova_url('v2') . '#rail-series', false,      t('home.series'),
-     '<rect x="2.5" y="6" width="19" height="13.5" rx="2.5"/><path d="M8 3.2 12 6l4-2.8"/>'],
-    ['films',  nova_url('v2') . '#rail-films',  false,      t('home.videos'),
-     '<rect x="2.5" y="5" width="19" height="14.5" rx="2.5"/><path d="M10 9.4 15.6 12 10 14.6z"/>'],
+    ['favs',   nova_url('v2/favorites'), $view === 'v2_favorites', t('v2.favTitle'),
+     '<path d="m12 3 2.7 5.9 6.3.7-4.7 4.3 1.3 6.1L12 16.8 6.4 20l1.3-6.1L3 9.6l6.3-.7Z"/>'],
+    ['hist',   nova_url('v2/history'),   $view === 'v2_history',   t('v2.historyTitle'),
+     '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4.5l3 1.8"/>'],
 ];
+$navFooter = ['settings', nova_url('v2/settings'), $view === 'v2_settings', t('v2.settingsTitle'),
+     '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.5-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4 1.7 1.7 0 0 0-1.6 0z"/>'];
 ?>
 <!DOCTYPE html>
 <html lang="<?= h($meta['html']) ?>">
@@ -78,11 +79,11 @@ $navItems = [
   <div id="v2-navwrap" class="sticky top-0 z-50 w-full overflow-hidden transition-[height] duration-200 ease-out" style="height:4rem">
     <div id="v2-navinner" class="flex w-full justify-center transition-[opacity,transform] duration-200 ease-out">
       <div class="h-16 w-full px-2 pt-2">
-        <nav class="border-border bg-sidebar flex h-full items-center justify-between rounded-lg border px-3 shadow-sm backdrop-blur-md">
+        <nav class="border-border bg-sidebar relative flex h-full items-center justify-between rounded-lg border px-2 shadow-sm backdrop-blur-md sm:px-3">
 
-          <div class="flex flex-none items-center gap-2">
+          <div class="v2-brand flex flex-none items-center gap-2">
             <button type="button" id="v2-trigger" aria-label="Toggle Sidebar"
-                    class="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:hidden flex size-7 items-center justify-center rounded-md transition-colors">
+                    class="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex size-7 items-center justify-center rounded-md transition-colors">
               <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
             </button>
             <a class="flex items-center gap-2" href="<?= h(nova_url('v2')) ?>">
@@ -93,26 +94,44 @@ $navItems = [
                 <svg class="size-3.5 fill-current" viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z"/></svg>
                 <?php endif; ?>
               </span>
-              <p class="v2-brand-name text-accent-foreground text-lg font-bold whitespace-nowrap"><?= h($siteTitle) ?></p>
+              <p class="v2-brand-name text-accent-foreground text-base font-bold whitespace-nowrap sm:text-lg"><?= h($siteTitle) ?></p>
             </a>
           </div>
 
-          <div class="flex flex-1 items-center justify-center gap-4">
+          <div class="flex flex-1 items-center justify-center gap-2">
             <div class="flex-1"></div>
 
-            <div class="flex max-w-[420px] flex-auto items-center">
-              <form class="relative w-full" role="search" action="<?= h(nova_url('/')) ?>" method="get">
-                <svg class="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2"
+            <div class="hidden max-w-[420px] flex-auto items-center sm:flex">
+              <form class="relative flex w-full" role="search" action="<?= h(nova_url('v2/search')) ?>" method="get">
+                <svg class="text-muted-foreground pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style="width:18px;height:18px"
                      viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                   <circle cx="11" cy="11" r="7.5"/><path d="M16.6 16.6 21 21"/>
                 </svg>
                 <input type="search" name="q" id="v2-q" autocomplete="off"
                        placeholder="<?= h(t('nav.searchPh')) ?>" aria-label="<?= h(t('nav.search')) ?>"
-                       class="bg-muted/70 focus:bg-muted border-border/0 focus:border-border h-9 w-full rounded-full border pl-9 pr-3 text-sm outline-none transition-colors" />
+                       class="focus:ring-ring/50 bg-muted/70 focus:bg-muted h-9 w-full min-w-0 rounded-full rounded-r-none border-0 pr-8 pl-10 text-sm outline-none transition-[color,box-shadow] focus:ring-1" />
+                <button type="button" data-search-clear aria-label="Clear"
+                        class="text-muted-foreground hover:text-foreground absolute top-1/2 hidden -translate-y-1/2 transition-colors" style="right:88px">
+                  <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+                <button type="submit" aria-label="<?= h(t('nav.search')) ?>"
+                        class="text-primary dark:bg-accent dark:hover:bg-accent flex h-9 w-20 shrink-0 items-center justify-center rounded-full rounded-l-none bg-gray-200 transition-colors hover:bg-accent">
+                  <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <circle cx="11" cy="11" r="7.5"/><path d="M16.6 16.6 21 21"/>
+                  </svg>
+                </button>
               </form>
             </div>
 
-            <div class="flex flex-1 items-center justify-end gap-1">
+            <!-- 移动端：未展开时只是一个放大镜图标按钮（对齐原版 size-7 ghost + text-primary） -->
+            <button type="button" id="v2-msearch-btn" aria-label="<?= h(t('nav.search')) ?>"
+                    class="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground text-primary flex size-7 shrink-0 items-center justify-center rounded-md transition-colors sm:hidden">
+              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7.5"/><path d="M16.6 16.6 21 21"/>
+              </svg>
+            </button>
+
+            <div class="v2-tools flex flex-1 items-center justify-end gap-1">
               <button type="button" id="v2-theme" aria-label="Theme"
                       class="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex size-7 items-center justify-center rounded-md transition-colors">
                 <svg class="size-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -137,10 +156,38 @@ $navItems = [
               </label>
 
               <a href="<?= h(nova_url('/')) ?>" title="<?= h(t('v2.exitOld')) ?>"
-                 class="text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs whitespace-nowrap transition-colors">
+                 class="text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-1 text-xs whitespace-nowrap transition-colors sm:px-2">
                 <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5 4 12l5 7M4 12h11"/><path d="M19 5v14"/></svg>
                 <span class="hidden sm:inline"><?= h(t('v2.exitOld')) ?></span>
               </a>
+            </div>
+          </div>
+
+          <!-- 移动端搜索展开层（返回箭头 + 输入框 + 最近搜索下拉） -->
+          <div id="v2-msearch" hidden class="bg-sidebar absolute z-20 flex items-center gap-1 rounded-lg sm:hidden"
+               style="top:6px;bottom:6px;left:48px;right:16px">
+            <button type="button" id="v2-msearch-back" aria-label="<?= h(t('v2.back')) ?>"
+                    class="hover:bg-sidebar-accent text-primary flex size-9 shrink-0 items-center justify-center rounded-md transition-colors">
+              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </button>
+            <div class="relative flex min-w-0 flex-1 items-center">
+              <svg class="text-muted-foreground pointer-events-none absolute left-3 top-1/2 -translate-y-1/2" style="width:18px;height:18px"
+                   viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="7.5"/><path d="M16.6 16.6 21 21"/>
+              </svg>
+              <input type="search" id="v2-mq" autocomplete="off"
+                     placeholder="<?= h(t('nav.searchPh')) ?>" aria-label="<?= h(t('nav.search')) ?>"
+                     class="bg-muted/70 focus:bg-muted h-9 w-full min-w-0 rounded-full rounded-r-none border-0 pr-9 pl-10 text-sm outline-none" />
+              <button type="button" data-v2-mclear aria-label="Clear"
+                      class="text-muted-foreground hover:text-foreground absolute top-1/2 hidden -translate-y-1/2 transition-colors" style="right:56px">
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+              </button>
+              <button type="button" id="v2-mgo" aria-label="<?= h(t('nav.search')) ?>"
+                      class="text-primary dark:bg-accent flex h-9 w-12 shrink-0 items-center justify-center rounded-full rounded-l-none bg-gray-200">
+                <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <circle cx="11" cy="11" r="7.5"/><path d="M16.6 16.6 21 21"/>
+                </svg>
+              </button>
             </div>
           </div>
         </nav>
@@ -166,10 +213,12 @@ $navItems = [
 
           <div data-slot="sidebar-content" class="flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-hidden">
             <div data-slot="sidebar-group" class="relative flex w-full min-w-0 flex-col p-2">
+              <div data-slot="sidebar-group-label"
+                   class="text-sidebar-foreground/70 flex h-8 shrink-0 items-center rounded-md px-2 text-xs font-medium transition-[margin,opacity] duration-200 group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0"><?= h(t('v2.mainMenu')) ?></div>
               <div class="flex w-full min-w-0 flex-col gap-2">
                 <?php foreach ($navItems as [$key, $href, $active, $label, $path]): ?>
-                <a href="<?= h($href) ?>" title="<?= h($label) ?>" data-nav-key="<?= h($key) ?>"<?= $key === 'search' ? ' data-focus-search' : '' ?>
-                   class="peer/menu-button group/menu-item hover:bg-sidebar-accent hover:text-sidebar-accent-foreground relative flex h-8 w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-hidden transition-[width,height,padding] group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! <?= $active ? 'is-current' : '' ?>">
+                <a href="<?= h($href) ?>" title="<?= h($label) ?>" data-nav-key="<?= h($key) ?>"
+                   class="peer/menu-button group/menu-item hover:bg-sidebar-accent hover:text-sidebar-accent-foreground relative flex h-10 w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-hidden transition-[width,height,padding] group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! <?= $active ? 'is-current' : '' ?>">
                   <span class="v2-sel bg-sidebar-primary absolute left-0 top-0 z-0 h-full w-full rounded-md opacity-0" data-sel="<?= $active ? '1' : '0' ?>" aria-hidden="true"></span>
                   <svg class="z-1 size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><?= $path ?></svg>
                   <span class="v2-menu-label z-1 truncate whitespace-nowrap"><?= h($label) ?></span>
@@ -180,12 +229,15 @@ $navItems = [
           </div>
 
           <div data-slot="sidebar-footer" class="flex flex-col gap-2 p-2">
-            <a href="<?= h(nova_url('admin')) ?>" title="<?= h(t('nav.admin')) ?>"
-               class="peer/menu-button hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex h-8 w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm transition-[width,height,padding] group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2!">
-              <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.5-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4 1.7 1.7 0 0 0-1.6 0z"/>
-              </svg>
-              <span class="v2-menu-label z-1 truncate whitespace-nowrap"><?= h(t('nav.admin')) ?></span>
+            <?php [$fKey, $fHref, $fActive, $fLabel, $fPath] = $navFooter; ?>
+            <a href="<?= h($fHref) ?>" title="<?= h($fLabel) ?>" data-nav-key="<?= h($fKey) ?>"
+               class="peer/menu-button group/menu-item hover:bg-sidebar-accent hover:text-sidebar-accent-foreground relative flex h-10 w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-hidden transition-[width,height,padding] group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! <?= $fActive ? 'is-current' : '' ?>">
+              <span class="v2-sel bg-sidebar-primary absolute left-0 top-0 z-0 h-full w-full rounded-md opacity-0" data-sel="<?= $fActive ? '1' : '0' ?>" aria-hidden="true"></span>
+              <svg class="z-1 size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><?= $fPath ?></svg>
+              <span class="v2-menu-label z-1 flex w-full items-center justify-between">
+                <span class="truncate"><?= h($fLabel) ?></span>
+                <span class="text-muted-foreground z-1 text-xs">v2.0.5</span>
+              </span>
             </a>
           </div>
 

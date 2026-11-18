@@ -166,7 +166,19 @@ html.dark .dark\:block { display: block; }
 
 /* 手机端顶栏减负：品牌文字收起，避免与搜索框/语言/返回按钮一起横向溢出 */
 @media (max-width: 767px) {
-  .v2-brand-name { display: none; }
   /* hero 改成固定高度，给标题/简介/按钮留出纵向空间（4:3 会太扁） */
   .v2-hero-ar { aspect-ratio: auto; min-height: 380px; }
 }
+
+/* ============ 侧栏选中态（对齐原版 bg-sidebar-primary + text-sidebar-primary-foreground） ============ */
+.v2-sel[data-sel='1'] { opacity: 1; }
+a.is-current,
+a.is-current:hover { color: var(--sidebar-primary-foreground); }
+
+/* ============ 移动端搜索展开：品牌区/工具区淡出（原版 -translate-x-4 / translate-x-4 + opacity-0） ============ */
+.v2-brand, .v2-tools { transition: opacity .2s ease-out, transform .2s ease-out; }
+#v2-navinner.is-msearch .v2-brand { opacity: 0; transform: translateX(-1rem); pointer-events: none; }
+#v2-navinner.is-msearch .v2-tools { opacity: 0; transform: translateX(1rem); pointer-events: none; }
+
+/* 抽屉菜单（对齐原版 SidebarMenu gap-2 / 分组标签） */
+.v2-drawer-panel .v2-dmenu { display: flex; flex-direction: column; gap: .5rem; }

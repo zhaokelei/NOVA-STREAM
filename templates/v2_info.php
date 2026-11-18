@@ -91,6 +91,14 @@ $epCount  = $isSeries ? count($eps) : 0;
             <?= h(t('watch.episodes')) ?>
           </button>
           <?php endif; ?>
+          <button type="button" data-fav-toggle data-kind="<?= $isSeries ? 'series' : 'video' ?>" data-slug="<?= h((string) ($d['slug'] ?? '')) ?>"
+                  aria-pressed="false"
+                  class="inline-flex h-9 items-center gap-2 rounded-full border border-white/35 bg-white/12 px-4 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-white/20">
+            <svg class="size-4 transition-colors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
+              <path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 0 0-7.1 7.1l1.7 1.7L12 21.5l7.1-7.1 1.7-1.7a5 5 0 0 0 0-7.1z"/>
+            </svg>
+            <span data-fav-label><?= h(t('v2.favAdd')) ?></span>
+          </button>
         </div>
       </div>
 
