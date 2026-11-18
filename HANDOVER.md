@@ -332,3 +332,12 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 做法：`.nova-float` 在 `@media (max-width:640px)` 下改成 `top/left/right: 8px` + `bottom:auto` + `width:var(--nova-float-w, auto)`（靠 left+right 撑满整宽，390 视口下 374×210）；PC 端仍是右下角 `min(240px,54vw)`。
 - 拖拽时把 `--nova-float-w` 固定成当前像素宽度，否则 left+right 同时生效会把窗拉成异常宽度；`clearFloatPos()` 一并清掉这个变量。
 - 实测：滚走 → `top=8, w=374` 吸顶；滚回 → `top=113, w=332` 恢复原位、class 与 CSS 变量全部清理干净。
+
+### 2026-11-19 iOS 吸顶不生效 + 全屏横屏
+- **iOS 真机 / DevTools 手机模拟都不吸顶的根因**：之前用 `IntersectionObserver` 观察播放器容器，但滚动发生在内部容器 `#v2-scroll`（`overflow:auto`）里，iOS Safari（以及 Chrome DevTools 的 device mode）对这种情况常常一次回调都不给，所以 `__lastFloatRatio` 一直是 undefined，永远不会 `enterFloat`。
+- 改法：**彻底不用 IO**，直接 `getBoundingClientRect()` 算可见比例 ——
+  - `document.addEventListener("scroll", onScroll, true)`（capture 能拿到内部容器滚动）+ `window` scroll + `resize` + `visibilitychange` + `play/playing`；rAF 节流；
+  - 另开 600ms `setInterval` 兜底（WebView、旧 Safari 滚动静默时也能生效）；
+  - 阈值放宽：可见比例 < 0.2 触发，> 0.5 收回。
+- **全屏横屏**：iOS Safari 不支持 `screen.orientation.lock()`，DOM 全屏锁不了横屏；所以 iOS 上把全屏按钮改走 `video.webkitEnterFullscreen()`（原生播放器，系统自动横屏）。Android 仍用 ArtPlayer 的 DOM 全屏（`autoOrientation: true`），并在 `fullscreenchange` 里显式 `screen.orientation.lock("landscape")`。
+- 实测（390 视口）：滚动后 `float=true`、`rect=8,8 374x210`、`ratio=0`、`paused=false`。
