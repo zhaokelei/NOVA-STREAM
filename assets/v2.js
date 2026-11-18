@@ -9,6 +9,33 @@
 (function () {
   'use strict';
 
+  /* 播放内核（assets/player.js）依赖 window.nv.t / window.nv.base，这两个原本由旧站的
+     app.js 提供。v2 页面不加载 app.js，所以在这里用 boot 数据补一份等价实现；
+     已有 window.nv 时不覆盖，避免将来共存时互相打架。 */
+  if (!window.nv) {
+    var _NOVA = window.NOVA || {};
+    var _DICT = _NOVA.i18n || {};
+    window.nv = {
+      base: _NOVA.base || '',
+      lang: _NOVA.lang || 'en',
+      t: function (key, vars) {
+        var s = _DICT[key];
+        if (s === undefined) { s = key; }
+        if (vars) {
+          for (var k in vars) {
+            if (Object.prototype.hasOwnProperty.call(vars, k)) {
+              s = String(s).split('{' + k + '}').join(String(vars[k]));
+            }
+          }
+        }
+        return s;
+      },
+      remember: function () {},
+      forget: function () {},
+      recent: function () { return []; }
+    };
+  }
+
   var RECENT_KEY = 'nova:recent';
   var THEME_KEY = 'nova:v2-theme';
   // ?theme=dark|light 便于分享与回归测试

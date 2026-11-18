@@ -190,6 +190,30 @@ if ($path === '/') {
     header('X-Robots-Tag: noindex');
     $view = 'v2_settings';
     $data += ['mode' => 'settings'];
+} elseif (preg_match('#^/v2/watch/([sv])/([a-z0-9\-]+)$#', $path, $m)) {
+    $isSeries = $m[1] === 's';
+    $row = $isSeries ? nova_get_series($m[2]) : nova_get_video($m[2]);
+    if (!$row) {
+        http_response_code(404);
+        $view = '404';
+    } else {
+        $episodes = $isSeries ? nova_series_episodes((int) $row['id']) : [$row];
+        $startEp  = isset($_GET['ep']) ? (int) $_GET['ep'] : (int) ($episodes[0]['episode_no'] ?? 1);
+        $view = 'v2_watch';
+        $data += [
+            'mode'     => $isSeries ? 'series' : 'video',
+            'series'   => $row,
+            'video'    => $row,
+            'title'    => nova_field($row, 'title'),
+            'overview' => nova_field($row, 'overview'),
+            'episodes' => array_map(
+                static fn($v, $i) => nova_episode_payload($v, $i + 1),
+                $episodes,
+                array_keys($episodes)
+            ),
+            'startEp'  => $startEp,
+        ];
+    }
 } elseif (preg_match('#^/v2/info/s/([a-z0-9\-]+)$#', $path, $m)) {
     header('X-Robots-Tag: noindex');
     $series = nova_get_series($m[1]);

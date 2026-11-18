@@ -73,5 +73,8 @@
 <script src="<?= h(nova_url('assets/v2/embla.js')) ?>?v=<?= h(NOVA_ASSET_VER) ?>"></script>
 <script src="<?= h(nova_url('assets/v2/embla-autoplay.js')) ?>?v=<?= h(NOVA_ASSET_VER) ?>"></script>
 <script src="<?= h(nova_url('assets/v2.js')) ?>?v=<?= h(NOVA_ASSET_VER) ?>"></script>
+<?php if ($view === 'v2_watch'): ?>
+<script src="<?= h(nova_url('assets/player.js')) ?>?v=<?= h(NOVA_ASSET_VER) ?>"></script>
+<?php endif; ?>
 </body>
 </html>

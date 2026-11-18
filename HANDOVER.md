@@ -152,3 +152,15 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 踩坑 2：用"整段 HTML 正则替换"重建抽屉时，把上一轮刚插进去的 `#v2-mhist` 历史面板节点一起删掉了，JS 里 `if (!btn || !panel || !input || !hist) return;` 于是整段早退——搜索面板点了没反应但控制台无报错。教训：脚本对可选节点要降级处理（`hist` 缺失只跳过历史列表），不要一次性早退。
 - 踩坑 3：历史面板若放在 nav 内会被 `overflow-hidden` 裁掉，参考站用的是 Popover portal；这里同样注入到 body 级 `fixed`，用输入框 `getBoundingClientRect()` 动态定位。
 - NOVA_ASSET_VER → 20261118-30。i18n 新增 `v2.mainMenu`/`v2.recentSearch`/`v2.back`/`v2.searchCenter`/`v2.favTitle` 等 30 余键，全部改 `tools/make_i18n.py` 后重生成 9 种语言（生成器幂等，重跑无 diff）。
+
+### 2026-11-18 灰度版 /v2 播放页（在 v2 壳内闭环，不再跳回旧皮肤）
+- 起因：v2 详情页/首页的「立即播放」「分集」仍然跳 `/watch/...`，一播放就被踢回旧皮肤，灰度版内部链路是断的。这轮补上 v2 自己的播放页。
+- 路由：`/v2/watch/s/<slug>`（剧集，`?ep=N`）与 `/v2/watch/v/<slug>`（单片），正则合在一个分支里 `#^/v2/watch/([sv])/([a-z0-9\-]+)$#`，数据准备与旧 `index.php` 的 watch 分支完全同源（`nova_series_episodes` + `nova_episode_payload`），只是 `$view = 'v2_watch'`。
+- 模板 `templates/v2_watch.php`：**播放内核零改动**——DOM id 与旧 `templates/watch.php` 一一对应（`#player-frame` `#art` `#episode-list` `#sub-select` `#status` `#error-layer` `#resume-toast` `#next-btn` …），所以 `assets/player.js` 一行没改就接管了 ArtPlayer + hls.js + 续播 + 码率面板 + 切集。外面换成 v2 的卡片皮：16:9 圆角黑底播放器（`max-h-[65vh]` 防大屏撑满一屏）、下方字幕/从头/下一集 + 右侧状态、标题与元信息行、分集双列网格。
+- 关键坑 1：`player.js` 开头就要 `window.nv.t` / `window.nv.base`，这两个原本由旧站 `app.js` 提供，v2 页不加载 app.js → 直接 `TypeError` 全盘不执行。解决办法是在 `v2.js` 开头用 boot 数据（`NOVA.i18n`）补一份 `window.nv`（存在则不覆盖），并把 `player.js` 的 `<script>` 排在 `v2.js` **之后**（`templates/v2_foot.php`）。顺序反了必挂。
+- 关键坑 2：显隐机制不一样，别自己发明。`#error-layer` 靠 `classList.add/remove("hidden")`，初始必须有 Tailwind `hidden` 类；`#resume-toast` 靠 `.show` 类，初始不能加 `hidden` 类（否则 `classList` 打不开），CSS 里默认 `display:none`、`.show` 才 `display:flex`。
+- 分集卡样式：DOM 由 `player.js` 生成（`.ep-card/.ep-thumb/.ep-info/.ep-num/.ep-name/.ep-meta/.play-mini/.num/.current`），v2 不加载 `app.css`，因此在 `assets/v2.css` 里按这些原名重写了一套（`v2-watch` 作用域内），当前集 = `--sidebar-primary` 边框 + 蓝色集数 + 白圆播放按钮。
+- 手机端：ArtPlayer 自带控件条比旧站宽，390px 会顶出视口（`.art-controls-right` 溢 184px）→ 参照旧站做法在 ≤480px 收起 volume/pip/playbackRate/fullscreenWeb，控制条 padding 与 gap 收到 2px；另修极窄屏顶栏（≤380px 隐藏语言下拉，省出 76px），现在 360px 也不横向溢出。
+- 链接收口：`lib/v2.php` 里 6 处播放地址全部改指 `v2/watch/...`（卡片 `playUrl`、详情页「立即播放」、分集网格、hero 主按钮），首页/详情/播放页现在都在 v2 内闭环。
+- 验证：`wbaudit.js` 把 `/v2`、`/v2/info/s/spartacus`、`/v2/watch/s/spartacus` 加进 PAGES，六档视口全部 `bad=0`（首页 hero 报的 13 条是 embla 第二张 slide 在 `overflow-hidden` 容器内的正常位置，docW=vw 无横向滚动）；实机截图确认暗/亮主题起播、切集高亮、单片无分集区、390px 单列布局均正常。
+- NOVA_ASSET_VER → 20261118-33。

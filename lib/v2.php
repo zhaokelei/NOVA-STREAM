@@ -50,7 +50,7 @@ function nova_v2_card_series(array $row): array
         'views'    => (int) ($row['views'] ?? 0),
         'featured' => (int) ($row['featured'] ?? 0),
         'url'      => nova_url('v2/info/s/' . $row['slug']),
-        'playUrl'  => nova_url('watch/s/' . $row['slug']),
+        'playUrl'  => nova_url('v2/watch/s/' . $row['slug']),
         'ts'       => (int) ($row['published_at'] ?: $row['created_at']),
     ];
 }
@@ -72,7 +72,7 @@ function nova_v2_card_video(array $row): array
         'views'    => (int) $row['views'],
         'featured' => (int) ($row['featured'] ?? 0),
         'url'      => nova_url('v2/info/v/' . $row['slug']),
-        'playUrl'  => nova_url('watch/v/' . $row['slug']),
+        'playUrl'  => nova_url('v2/watch/v/' . $row['slug']),
         'ts'       => (int) ($row['published_at'] ?: $row['created_at']),
     ];
 }
@@ -174,8 +174,8 @@ function nova_v2_detail_data(string $mode, array $row): array
             'minutes'  => nova_minutes((float) ($v['duration'] ?? 0)),
             'views'    => (int) $v['views'],
             'playUrl'  => $isSeries
-                ? nova_url('watch/s/' . $row['slug'] . '?ep=' . ($v['episode_no'] !== null ? (int) $v['episode_no'] : $i + 1))
-                : nova_url('watch/v/' . $row['slug']),
+                ? nova_url('v2/watch/s/' . $row['slug'] . '?ep=' . ($v['episode_no'] !== null ? (int) $v['episode_no'] : $i + 1))
+                : nova_url('v2/watch/v/' . $row['slug']),
         ];
     }
 
@@ -211,7 +211,7 @@ function nova_v2_detail_data(string $mode, array $row): array
         'res'      => ($firstWidth && $firstHeight) ? $firstWidth . '×' . $firstHeight : '',
         'episodes' => $eps,
         'related'  => array_slice($others, 0, 12),
-        'playUrl'  => $isSeries ? nova_url('watch/s/' . $row['slug']) : nova_url('watch/v/' . $row['slug']),
+        'playUrl'  => $isSeries ? nova_url('v2/watch/s/' . $row['slug']) : nova_url('v2/watch/v/' . $row['slug']),
     ];
 }
 

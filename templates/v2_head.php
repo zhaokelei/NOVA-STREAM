@@ -10,7 +10,7 @@ $lang      = nova_lang();
 $meta      = nova_langs()[$lang];
 $siteTitle = nova_site_title();
 $siteIcon  = nova_site_icon();
-$isDetail  = $view === 'v2_info';
+$isDetail  = in_array($view, ['v2_info', 'v2_watch'], true);
 $pageTitle = $isDetail
     ? (string) ($data['title'] ?? $siteTitle) . ' — ' . $siteTitle
     : $siteTitle . ' — ' . nova_site_tagline();
