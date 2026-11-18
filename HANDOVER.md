@@ -371,3 +371,14 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - **改法**：`enterFloat` 里直接写内联 `!important` 样式（position/top/left/right/width/height/z-index/border-radius/overflow/box-shadow），CSS 文件里那套只作兜底。内联优先级最高，**CSS 是旧版也能吸顶**。`exitFloat` 时把这批内联属性一并 `removeProperty` 清干净。
 - 实测：吸顶 `pos=fixed rect=8,8 373x210`；滚回 `pos` 已清空、`rect=29,113 332x187`，无残留。
 - 另：iPhone 那张截图 `ratio=0.92`，说明只滚了一点点，尚未达到触发阈值（<0.2），不是失败。
+
+### 2026-11-19 吸顶判定简化成「看滚动位置」
+- 用户提议：别算可见比例了，页面往下动了就直接吸顶。采纳。
+- `check()` 现在只读滚动位置 `max(window.pageYOffset, #v2-scroll.scrollTop)`：
+  - `> 120px` 且正在播放 → 吸顶；
+  - `<= 60px` → 恢复；
+  - 200ms 防抖。彻底不依赖 rect / placeholder / ratio，真机容器再怪也不影响。
+- 吸顶样式改成**整段覆盖 `style` 属性**（`setAttribute("style", css)`，全部带 `!important`），退出时把原 `style` 原样还原（`floatState.savedCss`）。逐条 `setProperty` 在真机上压不住 ArtPlayer 自己写的内联尺寸。
+- 连带改动：拖拽与「记住的位置」不再走 CSS 变量（整段覆盖后变量失效），改为直接 `left/top/right/bottom` 内联 important。
+- 调试面板里那一行 `ratio=` 改成 `scroll=`（现在显示的就是 scrollTop）。
+- 实测：滚到 900 → `pos=fixed rect=8,8 374x210`；滚回 0 → `pos=relative rect=29,113 332x187`（原 style 完整还原）。
