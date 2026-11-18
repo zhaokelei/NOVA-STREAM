@@ -182,3 +182,14 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 控制条精简：v2 播放页下方那排删掉「字幕下拉」和「从头播放」按钮（播放器自带设置菜单里都有字幕切换与重播，重复了），只留「下一集 →」和右侧状态。`#sub-select` / `#restart-btn` 移除后 `player.js` 全部走 `if (subSel)` / `if (b)` 空安全分支，无需改动；旧站 watch.php 仍保留原控件。
 - 验证：1440 截图确认演员头像为正圆照片、13 集缩略图均为剧照且当前集叠播放图标；1080 截图确认控制条只剩「下一集」+ 状态；历史页注入 `/watch/s/...` 记录后渲染正常，链接指向 `/v2/watch/...`。
 - NOVA_ASSET_VER → 20261118-43。
+
+### 2026-11-18 灰度「前后端分离版」/gray/（前端不再由 PHP 渲染）
+- 目标：把现有站点的**前端原样分离**出去，页面只是一层静态壳，内容全部走 JSON 接口，为将来把接口换成 Go/其它实现留出口子。
+- 前端（`server_deploy/gray/frontend/`）：`index.html` 不是手写的 —— 它是 `curl -H "Accept-Language: zh-CN" https://tv.5t.pw/v2` 抓下来的真实 HTML，只把 `#v2-scroll` 的内容清成 `<div id="gray-view">`，其余（顶栏、侧栏、抽屉、主题脚本、`window.NOVA` boot 数据）全部原封不动。CSS 依旧引用 `/assets/v2/base.css` + `/assets/v2.css`，`gray.css` 是**空文件**（只留注释），视觉一行没改。
+- `gray.js` 按 `templates/v2_card.php` / `v2_home.php` / `v2_list.php` / `v2_info.php` / `v2_watch.php` 的类名逐个 clone 出 DOM，数据换成 `fetch`：`/home`、`/list`、`/search`、`/info/{series|video}/{slug}`、`/watch/...`。链接改 hash 路由（`#/info/s/<slug>`、`#/watch/s/<slug>?ep=N`），静态托管也能直接刷新。
+- 播放页复用 `assets/player.js`（DOM id 与 v2 完全一致），进入时动态插入脚本；**重复进入要把旧 script 节点 remove 再插**，不能 `location.reload()`（会把 hash 路由冲回首页，踩过）。
+- 语言：静态壳是中文渲染的，`gray.js` 的 LANG 优先读 `localStorage['nova:v2-lang']` → `<html lang>` → `navigator.language`，避免「顶栏写 English、内容却是中文」。
+- 后端（`server_deploy/gray/laravel/`，Lumen 改为标准 Laravel 12）：只读 SQLite `/var/www/streaming/data/nova.db`，走 `App\Support\NovaRepo`（PDO 直读，带 3s 视图去重 + `lang` 字段本地化）。路由 `/lg/` → php-fpm，`/api/...`；`/gray/` 是纯静态。
+- 坑：`NovaRepo::seriesBySlug()/videoBySlug()` 返回 `DB::select()` 的 `stdClass`，返回类型写成 `?array` 会抛 TypeError → 500，改成 `?object`。i18n 键名必须用模板里真实存在的（`v2.overview` / `v2.searchTitle`，别臆造 `v2.tabOverview`）。
+- 验证（线上 https://tv.5t.pw/gray/）：首页 hero+海报行、详情页 3 tab+13 集、播放页 `video.readyState=4` 时长 55:47、列表页筛选 chips、搜索「斯巴达」1 条 —— 均通过；截图与 `/v2` 像素级一致。
+- 已知未做：侧栏「收藏/历史/设置」仍跳旧版 `/v2/*`（灰度内暂未实现本地存储版）；hero 轮播只渲染首帧（embla 未接）；分类页/演员页未拆。
