@@ -287,3 +287,21 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
   - 侧栏菜单是 `/v2` 抓下来的静态壳，还带着 `/v2/search` 这类真实路径。`gray.js` 新增 `rewriteLegacyLinks()`，启动时统一改写成 `#/search` 等 hash 路由，避免点菜单跳出应用。
   - 实测首页：绝对链接 **0** 个、`/assets/` 引用 **0** 个、接口前缀 `/go/api`。
 - 卡片头单行化：`.card-h{flex-wrap:nowrap}` + `.mini-sel{width:auto;max-width:100px}`（全局 select 规则会把下拉撑满整行），标题 `white-space:nowrap`，否则「服务器状态」会被挤成两行。
+
+### 2026-11-19 播放器信息面板手机适配 + Go/PHP 性能实测
+- **手机上看不到 ✕ / 面板溢出**：`.vi-panel` 原来写的是 `pointer-events: none`（按钮根本点不动）+ 没有 `max-height`，10 行内容在手机上超出播放器高度被裁。现在：
+  - `pointer-events: auto`（✕ 可点），`max-height: calc(100% - 24px)` + `overflow-y: auto`；
+  - `.vi-head` 改 `position: sticky; top: -8px`，滚动时标题与 ✕ 钉在顶部；
+  - `@media (max-width: 640px)`：面板贴边铺满、字号 11px、键列 42% 值列可换行、`z-index: 999` 压住进度条；
+  - 日期由 `Date.toString()`（带时区长串）改成 `toLocaleString()`。
+  - 390px 实测：面板 320×175 完全在播放器内，✕ 可见，点击后 `display:none` 生效。
+- **Go vs PHP 性能**（服务器本地回环，端口 8090，排除公网抖动；每项 40 次取 P50/P95）：
+
+| 场景 | PHP | Go |
+|---|---|---|
+| 首页 HTML | P50 1.15ms / P95 1.51ms | P50 1.19ms / P95 1.84ms |
+| 列表数据 | P50 3.51ms / P95 4.85ms | P50 2.28ms / P95 3.37ms |
+| 详情数据 | 页面级 7.3ms（30.5KB HTML） | API 6.07ms + 壳 1.2ms |
+| 并发 20 / 200 请求 | 100 req/s（1994ms） | **432 req/s（463ms）** |
+
+  结论：单请求 Go 在数据接口上快约 35%，首页持平（都卡在 nginx 与回环，PHP 直接输出 HTML 也不慢）；差距体现在并发——PHP-FPM 每请求要起解释器，Go 常驻，吞吐 4.3 倍。注意 80 端口对 tv.5t.pw 是 301 跳 443，测性能必须打 8090，否则全是 0.5ms 的跳转假数据（踩过一次）。
