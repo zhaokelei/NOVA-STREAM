@@ -268,3 +268,13 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - **PHP 后台已下线**：`/admin/index.php` 不再可达（`^~ /admin/` 会吃掉整个前缀）。需要临时恢复时，把 tv.5t.pw.conf 里 `location ^~ /admin/` 整段注释掉即可。
 - **两个 nginx 坑**：① `enable-php-82.conf` 内部自带 `location ~ [^/]\.php$`，不能嵌在精确 location 里，`nginx -t` 会报 `cannot be inside the exact location`；② `server_bootstrap.sh` 也会把同样的块写进 `nova-stream.conf`（`server_name _` 的兜底站），改完 vhost 记得两边都清，否则一直 -t 失败。
 - **图表自定义**：CPU/内存卡片右上角加「1 分 / 3 分 / 10 分」窗口切换（对应 20/60/200 点，历史缓冲上限提到 200 点），图例改成可点击的按钮，点一下隐藏/显示该曲线（网络图同理）。首绘与 3 秒轮询统一走 `updateCharts()`，切换窗口立即重绘。
+
+### 2026-11-19 后台轮询失效、播放页语言切换与播放器本地化
+- **圆环/图表不自动刷新**：`ring()` 生成的 `<button class="ring" data-ring="r-cpu">` 没有 `id`，而 3 秒轮询第一句就是 `if (!document.getElementById('r-cpu')) { stopServerPoll(); return; }` —— 取不到就自杀，所以永远只画首屏。给按钮补 `id` 后实测圆环 55%→5%、折线路径长度 138→173 持续增长。
+- **播放页切语言回首页**（根因有两层）：
+  1. `assets/player.js` 每次切集都执行 `history.replaceState(null, "", pathname + "?ep=N")` —— 这是 PHP 版（`/watch/s/slug?ep=N`）的写法。在单页里等于把 `#/watch/s/slug?ep=N` 整个抹掉，地址变成 `/?ep=1`；之后任何整页动作（包括切语言）都会落回首页。改成 hash 路由下把集号写回 hash。
+  2. 语言下拉是 v2.js 的 `location.href = u.toString()` 整页跳转。现在 v2.js 优先调 `window.__novaSetLang`（gray.js 暴露），原地重载字典 + 重渲染当前路由，hash 不丢。
+- **「流媒体 · HLS」不跟随语言**：`nv.t` 闭包里缓存了 `_DICT`（旧字典对象），切语言时替换的是 `NOVA.i18n`，闭包看不到。改成每次取词都读 `window.NOVA.i18n`。
+- **ArtPlayer 自身语言不跟随**：静态壳里 `NOVA.artLang` 固定 `zh-cn`、`NOVA.art18n` 是空对象（ArtPlayer 只内置 en + zh-cn）。新增 `assets/art-i18n.js`（从 `lib/art_i18n.php` 导出，8 语言 × 36 键），gray.js 的 `syncNova()` 在每次启动/切语言时写入 `NOVA.lang / i18n / artLang / art18n`。切语言会重建播放器，续播位置由原有 resume 机制接管。
+- **信息面板没有关闭按钮**：`buildInfoPanel()` 加了标题条 `.vi-head` + `.vi-x`，点击走 `closeInfo()`（关面板 + 把右键菜单项 `show` 恢复为 true，否则关掉后菜单里再也点不开）。样式写在 `gray.css`。另暴露 `window.__novaToggleInfo(on)` 便于排查。
+- **最大的坑**：`gray.js` 里播放内核写死 `/assets/player.js`、`index.html` 里 v2.js 也是 `/assets/v2.js` —— **这两个都是 PHP 站点的文件**，之前改 Go 自带的 `dist/assets/*` 全部没生效（我一度以为是缓存）。现在统一走 `window.__NOVA_ASSET`（注入 `/go`）+ `/go/assets/...`，Go 前端彻底自包含。
