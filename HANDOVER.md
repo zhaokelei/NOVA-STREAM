@@ -326,3 +326,9 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
   - 全屏/网页全屏状态跳过，不与全屏打架。
   - **坑**：容器被 CSS 改尺寸后 ArtPlayer 的 video 会拉伸，必须给浮窗内的 `video` 加 `object-fit: contain !important`（实测 179×101、比例 1.78）。
 - **开关**：播放器设置菜单新增「自动浮起 / Auto float」，切换立即生效并写 `localStorage` 的 `nova:auto-float`（`0` = 关闭）。文案内置 9 语言，不依赖 i18n 生成器。实测：滚走 → `float=true`；滚回 → 恢复；关掉开关 → 不再浮起。
+
+### 2026-11-19 手机端浮窗改为「吸顶整宽」
+- 需求澄清：手机端不是要右下角小窗，而是**下滑时播放器始终固定在顶部**、按原比例正常播放，滚回顶部再恢复。
+- 做法：`.nova-float` 在 `@media (max-width:640px)` 下改成 `top/left/right: 8px` + `bottom:auto` + `width:var(--nova-float-w, auto)`（靠 left+right 撑满整宽，390 视口下 374×210）；PC 端仍是右下角 `min(240px,54vw)`。
+- 拖拽时把 `--nova-float-w` 固定成当前像素宽度，否则 left+right 同时生效会把窗拉成异常宽度；`clearFloatPos()` 一并清掉这个变量。
+- 实测：滚走 → `top=8, w=374` 吸顶；滚回 → `top=113, w=332` 恢复原位、class 与 CSS 变量全部清理干净。
