@@ -110,3 +110,10 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 视频行加内联进度条 `.vrow-prog`（4px 渐变条，与队列同色）；processing/queued 时不显示「编辑」和精选星标，避免转码中改元数据。
 - 验证方法（可复用）：CLI 插一条 `status=processing, duration=100` 的临时视频 + 写 `data/jobs/<id>.prog`（`out_time_ms=25000000` 即 25%）→ curl 登录 `?a=login` 存 cookie → `?a=videos&status=processing` 应返回 25% → `node _admin_test.js zh-CN` 看渲染与截图 → 删记录和 prog 文件。
 - 全站 7 个路由（/、/info/v、/watch/v、/info/s、/watch/s、/admin、/guide）扫描 Warning/Notice/Deprecated 均为 0。NOVA_ASSET_VER → 20261118-17。
+
+### 2026-11-18 上传量图表补数值 + 参考项目调研
+- 后台「近 14 天上传量」看不到任何具体数字：`renderUploadsChart()` 里柱顶数值的条件是 `byDay.length <= 10`，而数据固定 14 天，所以永远不显示；Y 轴也只有网格线没有刻度。
+- 改为：Y 轴 3 档刻度（0 / 中值 / 峰值，`top<=2` 时只标 0 和峰值，避免中值与峰值重复）、每个非零柱顶显示数量、柱体加 `<title>` 原生悬浮提示、右上角汇总 `admin.chartSum`（14 天共 N 个）。左内边距 PADL 10→26 给刻度让位。
+- 新增 i18n 键 `admin.chartSum`（改 tools/make_i18n.py，9 语言重生成）；NOVA_ASSET_VER → 20261118-18。
+- 参考项目调研（用户提供 github.com/Ouonnki/OuonnkiTV，LibreTV 衍生）：React 19 + TS 5.8 + Vite 6，TailwindCSS 4（无 config 文件，靠 `@theme inline`），shadcn/ui + Radix UI，默认中性灰主题（primary 为纯灰阶、无品牌色），圆角 10px，Inter 字体，暗色 `.dark` + `@custom-variant dark`，Framer Motion 12 + tw-animate-css，主题切换用 View Transitions API 圆形扩散（clip-path，400ms），播放器 Artplayer 5 + hls.js，Zustand 5 + React Router 7 + RHF/Zod，架构为 Feature-Sliced Design。
+

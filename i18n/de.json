@@ -264,6 +264,7 @@
   "admin.chartNet": "Network throughput",
   "admin.chartUploads": "Uploads — last 14 days",
   "admin.chartTop": "Most played",
+  "admin.chartSum": "14 days: {n} total",
   "admin.siteTitle": "Site title",
   "admin.siteTagline": "Tagline",
   "admin.siteAccent": "Accent color",

@@ -545,33 +545,45 @@
   function renderUploadsChart(byDay) {
     var svg = $("chart-uploads");
     if (!svg) { return; }
-    var W = 600, H = 170, PADL = 10, PADB = 22, PADT = 10;
-    var max = 1;
-    byDay.forEach(function (d) { if (d.n > max) { max = d.n; } });
-    var bw = (W - PADL * 2) / byDay.length;
-    var parts = [];
+    var W = 600, H = 170, PADL = 26, PADR = 8, PADB = 22, PADT = 18;
+    var max = 0, total = 0;
+    byDay.forEach(function (d) { total += d.n; if (d.n > max) { max = d.n; } });
+    var top = max > 0 ? max : 1;
     var y0 = H - PADB;
-    // horizontal grid
-    [0.5, 1].forEach(function (g) {
-      var gy = PADT + (y0 - PADT) * (1 - g);
-      parts.push('<line x1="' + PADL + '" x2="' + (W - PADL) + '" y1="' + gy + '" y2="' + gy + '" class="gl"/>');
+    var span = y0 - PADT;
+    var bw = (W - PADL - PADR) / Math.max(1, byDay.length);
+    var parts = [];
+
+    // Y axis: baseline, midpoint and peak (midpoint only when it stays distinct)
+    var ticks = top <= 2 ? [0, 1] : [0, 0.5, 1];
+    ticks.forEach(function (g) {
+      var gy = PADT + span * (1 - g);
+      parts.push('<line x1="' + PADL + '" x2="' + (W - PADR) + '" y1="' + gy.toFixed(1)
+        + '" y2="' + gy.toFixed(1) + '" class="gl"/>');
+      parts.push('<text x="' + (PADL - 6) + '" y="' + (gy + 3).toFixed(1)
+        + '" text-anchor="end" class="ax">' + Math.round(top * g) + '</text>');
     });
+
+    // Summary in the top-right corner so the scale is never ambiguous
+    parts.push('<text x="' + (W - PADR) + '" y="' + (PADT - 7) + '" text-anchor="end" class="ax">'
+      + tv('admin.chartSum', { n: total }) + '</text>');
+
     byDay.forEach(function (d, i) {
-      var h = (y0 - PADT) * d.n / max;
+      var h = span * d.n / top;
       var x = PADL + i * bw + bw * 0.15;
       var w = bw * 0.7;
+      var cx = PADL + i * bw + bw / 2;
       if (d.n > 0) {
         parts.push('<rect x="' + x.toFixed(1) + '" y="' + (y0 - h).toFixed(1)
           + '" width="' + w.toFixed(1) + '" height="' + Math.max(2, h).toFixed(1)
-          + '" rx="3" fill="#ff4757" opacity=".85"/>');
+          + '" rx="3" fill="#ff4757" opacity=".85"><title>' + d.day + ' · ' + d.n + '</title></rect>');
+        // value label above every non-empty bar
+        parts.push('<text x="' + cx.toFixed(1) + '" y="' + (y0 - h - 4).toFixed(1)
+          + '" text-anchor="middle" class="ax b">' + d.n + '</text>');
       }
       if (i % 2 === 0 || byDay.length <= 8) {
-        parts.push('<text x="' + (PADL + i * bw + bw / 2).toFixed(1) + '" y="' + (H - 6)
+        parts.push('<text x="' + cx.toFixed(1) + '" y="' + (H - 6)
           + '" text-anchor="middle" class="ax">' + d.day + '</text>');
-      }
-      if (d.n > 0 && byDay.length <= 10) {
-        parts.push('<text x="' + (PADL + i * bw + bw / 2).toFixed(1) + '" y="' + (y0 - h - 4).toFixed(1)
-          + '" text-anchor="middle" class="ax b">' + d.n + '</text>');
       }
     });
     svg.innerHTML = parts.join("");

@@ -264,6 +264,7 @@
   "admin.chartNet": "网络速率",
   "admin.chartUploads": "近 14 天上传量",
   "admin.chartTop": "播放排行",
+  "admin.chartSum": "14 天共 {n} 个",
   "admin.siteTitle": "站点标题",
   "admin.siteTagline": "副标题",
   "admin.siteAccent": "主题色",
