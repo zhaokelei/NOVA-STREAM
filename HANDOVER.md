@@ -350,3 +350,12 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
   3. 收回时移除占位块。
 - 实测（390 视口）：下拉到 1200 → 切换 1 次吸顶；继续下拉到 1800 → 仍是 1 次（不闪）；滚回顶部 → 共 2 次，`rect` 从 8 恢复到 113，占位块已清理。
 - **缓存**：`https://tv.5t.pw/` 现在返回 `Cache-Control: no-cache, no-store, must-revalidate` + `expires` 过去时间（nginx `location = /` 里加 `expires -1`）。以后改版不会再出现「刷新了还是旧界面」。iOS 上首次仍需手动清一次 Safari 网站数据。
+
+### 2026-11-19 PC 改为播放器自带画中画，手机保留吸顶
+- 需求：PC 不要自绘浮窗，改用**播放器自带的画中画**（系统小窗）。
+- 实现：`setupAutoFloat` 里按 `matchMedia('(max-width:640px)')` 分流 ——
+  - **桌面**：可见比例 < 0.2 且播放中 → `video.requestPictureInPicture()`；回到 ≥ 0.5 → `document.exitPictureInPicture()`。`pipBlocked` 防止浏览器拒绝后反复重试，用户手动关掉画中画也会置位，回到视口才复位。
+  - **手机**：仍走吸顶（`position: fixed` + 占位块判定），因为 iOS 没有 pictureInPicture API。
+  - 开关文案随之切换：桌面「自动画中画 / Auto PiP」，手机「自动吸顶 / Auto dock」。
+- **踩坑**：改代码时 `enterPip` / `narrowMode` 的定义插入没匹配上锚点，`check()` 里直接调用导致 ReferenceError —— 整个吸顶都会挂。以后改这块务必 `grep 'var enterPip'` 确认定义存在，不能只看语法通过（`new Function` 不检查未定义变量）。
+- 实测：PC 1440 滚动后 `pipCalls=1`、`float=false`；手机 390 滚动后 `dock=true`、`rect=8,8 374x210`、`pipCalls=0`。
