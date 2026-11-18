@@ -316,3 +316,13 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - **功能差距盘点**（PHP admin.js 1697 行 vs Go 1249 行，按关键词逐项对比）：
   - Go 已有：总览（4 圆环 + CPU/内存折线 + 网络双线 + 14 天上传柱状 + 服务器详情弹层）、上传、视频（搜索/筛选/排序/分页/批量/行内编辑/字幕/翻译）、剧集（增删改/分集拖拽排序）、设置（站点/刮削源/TMDB/OMDb/AI/改密码）。
   - Go 仍缺 4 项：**站点主题色 `site_accent` + 自定义品牌图标 `site_icon`**（PHP 在 `api/admin.php` 里读写，走服务端模板渲染；Go 需加公开配置接口 + 前端应用）、**转码失败重试**、**精选 `featured` 开关**（表字段有，前端无入口）、**剧集横版背景图 `backdrop` 上传**。
+
+### 2026-11-19 播放器「滚动浮窗」重做（放弃系统画中画）
+- **手机端为什么不生效**：原来写的是 `video.requestPictureInPicture()`。iOS Safari 根本没有这个 API（`document.pictureInPictureEnabled` 为 false，直接 return），Android Chrome 的 `requestPictureInPicture()` 需要**用户手势**，由 scroll 触发必定抛 `NotAllowedError` 且被 catch 吞掉 —— 于是两端都「没反应」。你截图里那种浮起其实是浏览器/系统的 Auto PiP，不是页面代码做的。
+- **现在的实现（纯 CSS 浮层，不依赖任何 PiP API）**：
+  - `setupAutoFloat(inst)` 用 `IntersectionObserver` 观察播放器容器（`inst.template.$player.parentElement`）；
+  - 可见比例 < 0.15 且在播放 → 给 `.art-video-player` 加 `.nova-float`（`position: fixed` 右下角 `min(240px, 54vw)`，手机 `min(200px,46vw)`），同时给父容器写 `min-height` 占位，避免页面塌陷跳动；
+  - 回到 ≥ 0.5 → 移除 class 恢复原位；`pause`/`ended` 也自动收回；
+  - 全屏/网页全屏状态跳过，不与全屏打架。
+  - **坑**：容器被 CSS 改尺寸后 ArtPlayer 的 video 会拉伸，必须给浮窗内的 `video` 加 `object-fit: contain !important`（实测 179×101、比例 1.78）。
+- **开关**：播放器设置菜单新增「自动浮起 / Auto float」，切换立即生效并写 `localStorage` 的 `nova:auto-float`（`0` = 关闭）。文案内置 9 语言，不依赖 i18n 生成器。实测：滚走 → `float=true`；滚回 → 恢复；关掉开关 → 不再浮起。
