@@ -238,3 +238,20 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - **批量操作**：`POST /api/admin/videos/batch {action: publish|unpublish|delete, ids}`，前端列表加全选列与批量条（已选 N 项 / 批量发布 / 批量下架 / 批量删除，删除只删库记录、媒体文件保留，需二次确认）。
 - **分集拖拽排序**：`PUT /api/admin/series/:id/order {ids}`，服务端校验「只能排自己名下的分集」，按数组重写 `episode_no` 与 `sort_order`；后台剧集弹层新增「分集排序」tab，HTML5 拖拽 + 保存顺序。
 - 验证：`/go/?lang=en` → `placeholder=Search videos…`、`<html lang=en>`、5 张卡片、链接全为 `#/`；设置页三个主题按钮 + 收起导航开关 + 语言下拉 + 清空按钮齐全；排序接口 `ordered:13`；批量发布 `affected:1`、批量删除不存在 id `affected:0`；后台「分集排序」tab 列出 13 集（第1集 The Red Serpent …）。
+
+### 2026-11-19 多语言数据补齐 + Go 后台重写（对齐 PHP）+ 历史去重 + 切换动画
+- **「切到日/韩/西语都显示英文」的真实原因不是字典，是数据**：分集有 9 语言，但剧集与独立影片的 `title_i18n` / `overview_i18n` 只有 zh/en，`localized()` 按既有规则回退 en。用已配置的 AI 跑了一轮批量补全（15 条 × 缺失语言），现在 `series 1` 的 ja 是「スパルタカス：血と砂」、前台 ja 首页标题正确。**这张表 PHP 与 Go 共用，所以两个版本一起修好了。**
+- **TMDB 令牌**：`/root/kyoo-deploy/.env` 里的 `THEMOVIEDB_API_ACCESS_TOKEN`（v4 Bearer，239 字符），验证搜到 46296 后写入 `settings.tmdb_token`。Go 后台设置页显示「已配置」，TMDB 搜索返回真实数据；PHP 版读同一张表，同样生效。
+- **Go 后台重写**（`internal/web/dist/admin/`）：分区对齐 PHP 的 总览/上传/视频/剧集/设置。
+  - 总览：6 个 KPI（视频/已发布/草稿/转码中/总播放/库内体积）、服务器状态（uptime、负载、CPU、内存、磁盘、队列）、最近上传、播放最多；**服务器指标 3 秒轮询**（只改数字不重建 DOM，切走自动停）。
+  - 上传：拖拽 + 多选 + 归属剧集/集号 + 分片进度。
+  - 视频：搜索/状态/排序/分页 + 全选批量（发布/下架/删除）+ 行内 编辑/字幕/翻译/发布。
+  - 剧集：列表/新建/编辑/删除（删除只解绑分集不删文件）+ 「分集排序」拖拽。
+  - 设置：站点、刮削源、TMDB/OMDb、AI（地址/模型/Key + 测试连接 + 读模型列表）、改密码、退出。
+  - 响应式：≤900px 侧栏变顶部横向 tab、表格转卡片（`data-label`），弹层全屏，KPI 两列。
+- **后台新增接口**：`GET /admin/stats`、`GET /admin/server`、`POST /auth/password`、`POST /admin/ai/test`、`GET /admin/ai/models`、`DELETE /admin/series/:id`。`/admin/videos` 补 `size_bytes/year/rating/genres/tmdb_id`。
+- **踩到的三个坑**：
+  1. `Recent` 结构体用 `*int64` + 只有 json tag 时，GORM `Raw().Scan()` 扫不到值（JSON 出 null，页面显示「第 ? 集」）。改成 `int64` + `gorm:"column:..."` + SQL 里 `COALESCE(...)`。
+  2. 后台侧栏用 `$$('#side a')` 统一 `preventDefault`，把「返回前台」也拦住了 —— 只对 `a[data-view]` 生效。
+  3. 历史记录重复：`NOVA.remember` 只按完整 URL 去重，同一集换个查询参数就多一条。改成按「内容键」（s/v + slug + 集号，集号归一为数字）去重，`readRecent()` 读的时候顺手清理脏数据。
+- **切换动画**：v2 靠 View Transitions 做「淡入 + 上移 8px + 4px 模糊」（0.3s cubic-bezier(.25,.46,.45,.94)）。灰度版是 hash 路由不会触发自动过渡，所以在 `gray.css` 里复刻同一组 keyframes（`nova-view-in`），由 MutationObserver 在视图重绘后挂到首个子节点（容器 class 会被各视图覆盖，内联 animation 不会），并保留 `prefers-reduced-motion` 跳过。
