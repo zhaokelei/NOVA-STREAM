@@ -382,3 +382,12 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 连带改动：拖拽与「记住的位置」不再走 CSS 变量（整段覆盖后变量失效），改为直接 `left/top/right/bottom` 内联 important。
 - 调试面板里那一行 `ratio=` 改成 `scroll=`（现在显示的就是 scrollTop）。
 - 实测：滚到 900 → `pos=fixed rect=8,8 374x210`；滚回 0 → `pos=relative rect=29,113 332x187`（原 style 完整还原）。
+
+### 2026-11-19 吸顶样式被 ArtPlayer 重写 → 加守护
+- **真机截图证据**：`float=true / scroll=140 / paused=false`，但 `rect=34,-51 334x188` —— 逻辑全对，样式没留住。
+- **根因**：手机滚动时地址栏收起 → 视口高度变化 → `window resize` → ArtPlayer 内部重算尺寸，**把播放器的 `style` 整段重写**，我们写的 `position:fixed` 被顶掉。桌面浏览器地址栏不收起，所以复现不了。
+- **修法**：
+  1. `MutationObserver` 盯播放器的 `style` 属性，只要 `floatState.on` 且计算样式不是 `fixed`，立刻重新 `sizeIt()`；
+  2. `inst.on("resize", ...)` 在尺寸变化时主动重设；
+  3. `check()` 每次也做一次自愈判断（`position !== "fixed"` 就补）。
+- 实测：吸顶后故意把 `style` 改成 `position:relative;height:188px` 模拟 ArtPlayer 覆盖，700ms 内自动恢复成 `fixed` + `top:8`。
