@@ -117,3 +117,13 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 新增 i18n 键 `admin.chartSum`（改 tools/make_i18n.py，9 语言重生成）；NOVA_ASSET_VER → 20261118-18。
 - 参考项目调研（用户提供 github.com/Ouonnki/OuonnkiTV，LibreTV 衍生）：React 19 + TS 5.8 + Vite 6，TailwindCSS 4（无 config 文件，靠 `@theme inline`），shadcn/ui + Radix UI，默认中性灰主题（primary 为纯灰阶、无品牌色），圆角 10px，Inter 字体，暗色 `.dark` + `@custom-variant dark`，Framer Motion 12 + tw-animate-css，主题切换用 View Transitions API 圆形扩散（clip-path，400ms），播放器 Artplayer 5 + hls.js，Zustand 5 + React Router 7 + RHF/Zod，架构为 Feature-Sliced Design。
 
+### 2026-11-18 OuonnkiTV 布局源码分析（参考项目，非本项目改动）
+- 用户提供线上实例 tv.ouonnki.com，要求看真实样式；结论：直接读源码（浅克隆到临时目录）比截图更准。
+- 整体骨架 `MainLayout.tsx`：`SidebarProvider`(h-dvh flex-col overflow-hidden) → 顶部 `Navigation`(4rem) + 左侧 `SideBar`(shadcn variant="floating"，icon 折叠) + `SidebarInset`；内容被 `div.border.bg-sidebar.rounded-lg.shadow-sm` 的"画框"包住，内部 `ScrollArea` 独立滚动（整页不滚）。滚动时顶栏/侧栏用 framer-motion 上移淡出，`--sidebar-top` 4rem→0。
+- 首页 `HomeView`：纵向 `gap-6` 堆叠；TMDB 模式 = FeaturedCarousel + ContinueWatching + 8 个 MediaCarousel（猜你喜欢/正在热映/最受欢迎/口碑最佳/即将上映/今日播出…）；CMS 模式另一套。
+- 首屏 Hero `FeaturedCarousel`：AspectRatio 桌面 9/4、平板 16/9、手机 4/3；backdrop + 渐变遮罩（桌面左→右 from-black/90 via-black/50 via-40%，手机下→上 via-60%）；用 TMDB logo 图代替文字标题（无 logo 才 h2，桌面 text-5xl）；按钮胶囊 rounded-full（白底黑字主按钮 / bg-white/30 玻璃次按钮 / #E50914 续播）；入场 translate-y-4+opacity，delay 100/150/200 错峰；embla + autoplay 5s 悬停暂停。
+- 海报卡 `MediaPosterCard`：2:3 竖版 rounded-lg；hover 图 scale-110 300ms + 全卡 black/40 遮罩 + size-12 白色圆形播放按钮；年份/评分徽标 hover 淡出；上下各 h-16 黑渐变保文字可读；标题在卡下 text-sm line-clamp-1。每行 3/4/6 张（basis-1/3 md:1/4 lg:1/6）。
+- 详情页 `TmdbDetailView`：DetailHeroSection → DetailTabNav（概览/播放列表/制作发行/演员，带滑动指示器）→ Tab 内容 AnimatePresence 交叉淡入（y10→0, 200ms），内容区 mt-6 px-2 pb-6 md:px-3。
+- 设计 token：shadcn 默认中性灰、`--radius .625rem`、Inter、`.dark`；唯一固定品牌色 `#E50914`（Netflix 红，仅续播/强调）；`--sidebar-primary` 与 `--chart-1` 是蓝色 oklch(0.488 0.243 264.376)，用于侧栏选中态。
+- 新增工具 `server_deploy/_shot_url.js`（任意 URL 截图 + 采集 CSS 变量，支持 FULL/MOBILE/WAIT/EVAL 环境变量，走本地代理），与写死 tv.5t.pw 的 `_shot.js` 并存。
+
