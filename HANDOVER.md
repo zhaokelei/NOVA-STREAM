@@ -305,3 +305,14 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 | 并发 20 / 200 请求 | 100 req/s（1994ms） | **432 req/s（463ms）** |
 
   结论：单请求 Go 在数据接口上快约 35%，首页持平（都卡在 nginx 与回环，PHP 直接输出 HTML 也不慢）；差距体现在并发——PHP-FPM 每请求要起解释器，Go 常驻，吞吐 4.3 倍。注意 80 端口对 tv.5t.pw 是 301 跳 443，测性能必须打 8090，否则全是 0.5ms 的跳转假数据（踩过一次）。
+
+### 2026-11-19 「返回旧版」残留清理 + 滚动自动画中画 + 功能差距盘点
+- **「返回旧版」为什么还在**：`rewriteLegacyLinks()` 先把 `/v2` 改成了 `#/`，而 `stripOldVersionLinks()` 靠 `href === '/' || /^\/v2/` 判断，改写后全部失配 → 一个都没删掉。现在改成**纯文案判断**（`removeLegacyLinks()`，文本命中且长度 < 24 就删），并把调用放在翻译之后。
+- 另外删掉了两处重复的语言监听：`applyShellI18n` 里那个 `select[data-v2-lang]` 的 `location.reload()`，以及设置页 `#set-lang` 的 reload，统一走 `setLang()` 原地切换（reload 会打断正在播放的视频）。
+- **滚动自动画中画**：PHP 版其实没有这段逻辑（`web/assets/player.js` 里只有 ArtPlayer 的 `pip: true`，三个 JS 都没有 `IntersectionObserver` / `requestPictureInPicture`），用户看到的多半是浏览器/系统的自动画中画。Go 版按需求**真做了一遍**：
+  - `setupAutoPip(art)`：IntersectionObserver 观察播放器，可见比例 < 0.2 且正在播放 → `video.requestPictureInPicture()`；回到 ≥ 0.5 → `exitPictureInPicture()`；
+  - 用户手动关掉画中画后本次离开不重开（`leavepictureinpicture` 里区分自退出），回到视口才恢复；
+  - **坑**：`art.container` 是**选择器字符串**不是元素，`io.observe("...")` 抛错被 `catch` 吞掉，表现是「监听装上了但永不触发」（ratio 一直是 -1）。改用 `art.template.$player` 后才正常，实测滚动到 ratio=0 时调用计数 +1。
+- **功能差距盘点**（PHP admin.js 1697 行 vs Go 1249 行，按关键词逐项对比）：
+  - Go 已有：总览（4 圆环 + CPU/内存折线 + 网络双线 + 14 天上传柱状 + 服务器详情弹层）、上传、视频（搜索/筛选/排序/分页/批量/行内编辑/字幕/翻译）、剧集（增删改/分集拖拽排序）、设置（站点/刮削源/TMDB/OMDb/AI/改密码）。
+  - Go 仍缺 4 项：**站点主题色 `site_accent` + 自定义品牌图标 `site_icon`**（PHP 在 `api/admin.php` 里读写，走服务端模板渲染；Go 需加公开配置接口 + 前端应用）、**转码失败重试**、**精选 `featured` 开关**（表字段有，前端无入口）、**剧集横版背景图 `backdrop` 上传**。
