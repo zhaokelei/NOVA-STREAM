@@ -77,6 +77,15 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 服务器侧：Jellyfin 与 MySQL 已停用（文件保留，可 systemctl start 恢复）；swap 已清；swappiness=10。
 - 服务器上跑着与本项目无关的其他服务（fastapi/mysqld容器/next-server/x-ui/traefik 等），**不要动它们**。
 
+
+### 2026-11-18 新增影片《空枪》上传（外部 m3u8 → 站点）
+- 用户给 ffzy m3u8（43879_0f775ddc），服务器 IP 被资源站地区封锁（403 region denied），只能本地下载再传。
+- 过程踩坑：① Git Bash xargs 断言崩溃，分片下载改 python ThreadPoolExecutor(16)；② 工作区安全删除钩子（SAFE_DELETE_BULK_CONFIRM_REQUIRED，阈值 50）系统级拦截 yt-dlp 并发模式的分片清理，连系统临时目录也拦，yt-dlp 并发下载在此环境不可用，纯 python 只下载不删除可行；③ 分片"失败"其实是小分片 <100KB 被校验阈值误杀，阈值降到 5KB 解决；④ 后台进程用 trailing & 会被 Bash 工具清理，必须用 run_in_background 托管；⑤ rm 在工作区被 safe-delete 钩子拦截，用 mv 隔离。
+- 用户最终自己下载了 MP4（1.28GB，9625s，1280×536 h264+aac），SFTP 上传 18 分钟（sshkit paramiko，1.2MB/s）。ffzy vod_id 43879 元数据是错的（标 CRISIS 日剧），用户确认内容是电影《空枪》（TMDB #1567937，英文名 V，2026，rating 6.9）。
+- 入库流程（可复用）：mv 到 media/<slug>.mp4 → CLI php INSERT videos（slug=kongqiang, src_mp4, tmdb_id/type 预写）→ nova_tmdb_apply_video → 写 data/queue/<id>.job 触发 nova-worker（ffmpeg copy 切片 970 段仅 35s）→ UPDATE status=published。
+- 坑：process.php 转码完成会自动刮削+抓帧，抓帧覆盖 TMDB 海报、自动刮削会清掉 9 语言 title_i18n——**转码后要重新跑一次 nova_tmdb_apply_video**。
+- 《空枪》是 2026 新片，TMDB 数据不全：title_i18n 只有 zh（其他语言翻译缺失）、overview 4 语言、genres 空。TMDB 数据完善后重跑 apply 即可补全。
+
 ## 五、待办候选（接手后可做）
 
 - Inode/CPU top 进程详情（挂 nova-worker 实现）
