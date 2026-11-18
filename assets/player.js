@@ -98,6 +98,31 @@
   }
 
   /* ------------------------------------------------------------ rendering */
+  // 缩略图统一处理：有封面就铺封面，当前集再叠一个播放图标（不再把当前集画成纯色块）
+  function fillThumb(thumb, ep, active) {
+    if (!thumb) { return; }
+    thumb.innerHTML = "";
+    if (ep && ep.poster) {
+      var img = document.createElement("img");
+      img.src = ep.poster;
+      img.alt = "";
+      img.loading = "lazy";
+      img.decoding = "async";
+      thumb.appendChild(img);
+    } else if (ep) {
+      var num = document.createElement("span");
+      num.className = "num";
+      num.textContent = pad(ep.n);
+      thumb.appendChild(num);
+    }
+    if (active) {
+      var pm = document.createElement("span");
+      pm.className = "play-mini";
+      pm.innerHTML = '<svg viewBox="0 0 24 24"><path d="M7 4 L20 12 L7 20 Z"/></svg>';
+      thumb.appendChild(pm);
+    }
+  }
+
   function renderEpisodes() {
     if (!listEl) { return; }
     listEl.innerHTML = "";
@@ -109,18 +134,7 @@
 
       var thumb = document.createElement("span");
       thumb.className = "ep-thumb";
-      if (ep.n === cur.n) {
-        thumb.innerHTML = '<span class="play-mini"><svg viewBox="0 0 24 24"><path d="M7 4 L20 12 L7 20 Z"/></svg></span>';
-      } else if (ep.poster) {
-        var img = document.createElement("img");
-        img.src = ep.poster;
-        img.alt = "";
-        img.loading = "lazy";
-        img.decoding = "async";
-        thumb.appendChild(img);
-      } else {
-        thumb.innerHTML = '<span class="num">' + pad(ep.n) + "</span>";
-      }
+      fillThumb(thumb, ep, ep.n === cur.n);
       card.appendChild(thumb);
 
       var info = document.createElement("span");
@@ -209,18 +223,7 @@
         var thumb = c.querySelector(".ep-thumb");
         if (!thumb) { return; }
         var ep = epByNo(n);
-        if (active) {
-          thumb.innerHTML = '<span class="play-mini"><svg viewBox="0 0 24 24"><path d="M7 4 L20 12 L7 20 Z"/></svg></span>';
-        } else if (ep && ep.poster) {
-          thumb.innerHTML = "";
-          var img = document.createElement("img");
-          img.src = ep.poster;
-          img.alt = "";
-          img.loading = "lazy";
-          thumb.appendChild(img);
-        } else {
-          thumb.innerHTML = '<span class="num">' + pad(n) + "</span>";
-        }
+        fillThumb(thumb, ep, active);
       });
     }
 

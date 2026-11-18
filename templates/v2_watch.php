@@ -84,15 +84,9 @@ $watchJson = json_encode($watchCfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLAS
     </div>
   </div>
 
-  <!-- 播放器控制条 -->
-  <div class="mt-3 flex flex-wrap items-center gap-2">
-    <label class="sr-only" for="sub-select"><?= h(t('watch.subtitles')) ?></label>
-    <select id="sub-select"
-            class="bg-card border-border text-foreground h-8 rounded-md border px-2 text-xs outline-none">
-      <option value="off"><?= h(t('watch.off')) ?></option>
-    </select>
-    <button type="button" id="restart-btn"
-            class="bg-card border-border hover:bg-muted h-8 rounded-md border px-3 text-xs font-medium transition-colors"><?= h(t('watch.startOver')) ?></button>
+  <!-- 播放器控制条（与播放器同宽居中，见 v2.css #player-bar）
+       字幕切换、从头播放都在播放器自己的控件/右键菜单里，这里不再重复放一份 -->
+  <div class="mt-3 flex flex-wrap items-center gap-2" id="player-bar">
     <button type="button" id="next-btn" hidden
             class="bg-card border-border hover:bg-muted h-8 rounded-md border px-3 text-xs font-medium transition-colors"><?= h(t('watch.next')) ?> →</button>
     <span class="text-muted-foreground ml-auto inline-flex items-center gap-1.5 text-xs" id="status">

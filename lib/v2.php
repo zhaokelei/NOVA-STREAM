@@ -223,6 +223,26 @@ function nova_v2_detail_data(string $mode, array $row): array
  * localStorage 里的 slug 组装，不额外增加查询接口。
  * ========================================================================= */
 
+/**
+ * 媒体相对路径 → 站内绝对地址。
+ *
+ * 演员头像在库里存的是不带前导斜杠的 `media/cast/46296_934219.jpg`
+ * （旧站模板自己拼了斜杠，所以一直没暴露）。放到 /v2/info/s/<slug> 这种
+ * 多级路径下，浏览器会按相对地址解析成 /v2/info/s/media/cast/... → 404，
+ * 头像就变成灰圆。这里统一补斜杠。
+ */
+function nova_v2_media(string $path): string
+{
+    $path = trim($path);
+    if ($path === '') {
+        return '';
+    }
+    if (preg_match('#^(?:[a-z]+:)?//#i', $path) || $path[0] === '/') {
+        return $path;
+    }
+    return '/' . ltrim($path, '/');
+}
+
 /** 全部已发布内容，按发布时间倒序。 */
 function nova_v2_all_cards(int $limit = 400): array
 {

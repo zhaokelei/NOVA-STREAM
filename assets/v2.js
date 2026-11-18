@@ -30,9 +30,27 @@
         }
         return s;
       },
-      remember: function () {},
-      forget: function () {},
-      recent: function () { return []; }
+      // 播放器内核（player.js）会调这两个写观看记录，旧站由 app.js 实现；
+      // v2 不加载 app.js，这里直接落同一份 localStorage，免得灰度版看完不进历史
+      remember: function (entry) {
+        if (!entry || !entry.url) { return; }
+        var list = [];
+        try { list = JSON.parse(window.localStorage.getItem('nova:recent') || '[]') || []; } catch (e) { list = []; }
+        if (!Array.isArray(list)) { list = []; }
+        list = list.filter(function (it) { return it && it.url !== entry.url; });
+        entry.at = Date.now();
+        list.unshift(entry);
+        try { window.localStorage.setItem('nova:recent', JSON.stringify(list.slice(0, 24))); } catch (e) {}
+      },
+      forget: function (url) {
+        var list = [];
+        try { list = JSON.parse(window.localStorage.getItem('nova:recent') || '[]') || []; } catch (e) { list = []; }
+        if (!Array.isArray(list)) { list = []; }
+        try { window.localStorage.setItem('nova:recent', JSON.stringify(list.filter(function (it) { return it && it.url !== url; }))); } catch (e) {}
+      },
+      recent: function () {
+        try { return JSON.parse(window.localStorage.getItem('nova:recent') || '[]') || []; } catch (e) { return []; }
+      }
     };
   }
 
@@ -788,7 +806,8 @@
         row.className = 'border-border bg-sidebar flex items-center gap-3 rounded-lg border p-2 shadow-sm transition-colors hover:bg-accent';
 
         var a = document.createElement('a');
-        a.href = it.url;
+        // 记录是播放器在旧站路径下写的（/watch/s/xxx），点开要留在灰度版里
+        a.href = String(it.url).replace(/^\/watch\//, '/v2/watch/');
         a.className = 'flex min-w-0 flex-1 items-center gap-3';
         a.innerHTML =
           '<div class="bg-muted w-24 shrink-0 overflow-hidden rounded-md sm:w-32">' +

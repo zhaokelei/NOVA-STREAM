@@ -174,3 +174,11 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 自动模式生效时机：首帧内联脚本（`v2_head.php`，与 `v2.js` 同一套算法，含 `theme-color` meta 同步）+ `setInterval` 每分钟检查 + `visibilitychange` 补一次，跨过日出/日落静默切换（不写库、不走 startViewTransition 扩散动画）。`?theme=dark|light` 仍保留给分享与回归测试。
 - 验证：`/v2/settings` 异步点击三态 → `light`(无 dark) / `dark`(dark) / `system`(20:30 夜间自动 dark，库仍为 `system`)；默认打开（无 `?theme`）在 20:24 判定为夜间 → 自动 dark，证实时间逻辑生效。`wbaudit.js` 六档视口播放页 `bad=0`；1440/1080/390 三档截图确认无黑边、无浮层遮挡、标题下集名正确。
 - NOVA_ASSET_VER → 20261118-39。i18n 改文案 `v2.themeHint` / `v2.themeSystem`（「自动（日夜）」，9 语言回退英文兜底）。
+
+### 2026-11-18 /v2 返修第三轮（演员头像 / 分集缩略图 / 观看记录跳转 / 精简控制条）
+- 演员头像显示成灰圆：`lib/tmdb.php` 入库时 `$imgRel = 'media/cast/xxx.jpg'`（**不带前导斜杠**），旧站模板自己拼了 `/`，所以一直没暴露；v2 详情页在 `/v2/info/s/<slug>` 这种多级路径下直接输出相对地址，浏览器解析成 `/v2/info/s/media/cast/...` → 404。新增 `nova_v2_media()`（`lib/v2.php`）统一补斜杠，`v2_info.php` 里对 `$cast` 预处理好再渲染。
+- 分集缩略图：`player.js` 原来把「当前集」画成纯色块 + 播放图标，其他集才上封面。抽出 `fillThumb(thumb, ep, active)`：有封面就铺封面，当前集在封面**上面**再叠白圆播放图标（无封面才回退集号）。配套 CSS 用 `.ep-thumb > * { grid-area: 1 / 1 }` 把封面/集号/图标塞进同一格（原来是 `display:grid` 单列，图标会被挤到第二行裁掉），图标加 `box-shadow` 保证压在亮画面上也看得清。v2.css 与 app.css 各加一条，旧站同样受益。
+- 观看记录点开跳旧版：记录条目里的 `url` 是 player.js 用 `location.pathname` 写的，历史里存量都是 `/watch/...`。`v2.js` 渲染时 `replace(/^\/watch\//, '/v2/watch/')`；同时把 `window.nv.remember/forget/recent` 从空实现补成真正写 `nova:recent`（v2 不加载 app.js，之前灰度版看完片子根本不进历史）。
+- 控制条精简：v2 播放页下方那排删掉「字幕下拉」和「从头播放」按钮（播放器自带设置菜单里都有字幕切换与重播，重复了），只留「下一集 →」和右侧状态。`#sub-select` / `#restart-btn` 移除后 `player.js` 全部走 `if (subSel)` / `if (b)` 空安全分支，无需改动；旧站 watch.php 仍保留原控件。
+- 验证：1440 截图确认演员头像为正圆照片、13 集缩略图均为剧照且当前集叠播放图标；1080 截图确认控制条只剩「下一集」+ 状态；历史页注入 `/watch/s/...` 记录后渲染正常，链接指向 `/v2/watch/...`。
+- NOVA_ASSET_VER → 20261118-43。

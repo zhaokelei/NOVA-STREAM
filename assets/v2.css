@@ -208,12 +208,15 @@ a.is-current:hover { color: var(--sidebar-primary-foreground); }
   border-radius: 4px; background: var(--muted);
 }
 .v2-watch .ep-thumb img { width: 100%; height: 100%; object-fit: cover; }
+/* 封面、集号、播放图标都叠在同一个格子里，播放图标才能压在封面上 */
+.v2-watch .ep-thumb > * { grid-area: 1 / 1; }
 .v2-watch .ep-thumb .num {
   font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums;
 }
 .v2-watch .ep-thumb .play-mini {
   display: grid; place-items: center; width: 1.75rem; height: 1.75rem;
   border-radius: 999px; background: #fff; color: #000;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.5);
 }
 .v2-watch .ep-thumb .play-mini svg { width: 0.7rem; height: 0.7rem; fill: currentColor; }
 
@@ -254,13 +257,14 @@ a.is-current:hover { color: var(--sidebar-primary-foreground); }
    bottom-16 / max-w-[...] 这类未必收录，写死才可靠。也不依赖主题变量：
    播放器里永远是深色画面，浮层用固定深色玻璃底 + 白字，亮暗主题都清楚。
    ========================================================================== */
-.v2-watch { max-width: 1080px; margin-inline: auto; }
-
-/* 播放器尺寸：保持严格 16:9，宽度取「内容区宽」和「视口高度装得下的宽」的较小值。
-   以前用 max-h 直接压高度，容器被压成 2.2:1，视频只能居中留左右黑边，看着很突兀 */
-.v2-watch #player-shell { width: min(100%, calc(70dvh * 16 / 9)); }
+/* 播放器尺寸：保持严格 16:9，宽度取三者最小值 —— 内容区宽 / 视口高度装得下的宽 / 1000px 上限。
+   以前用 max-h 直接压高度，容器被压成 2.2:1，视频只能居中留左右黑边，看着很突兀。
+   注意：只收播放器和他下面那排控制条，页面其余内容（返回详情、标题、分集）仍是满宽。 */
+.v2-watch #player-shell,
+.v2-watch #player-bar { width: min(100%, calc(70dvh * 16 / 9), 1000px); margin-inline: auto; }
 @supports not (height: 1dvh) {
-  .v2-watch #player-shell { width: min(100%, calc(70vh * 16 / 9)); }
+  .v2-watch #player-shell,
+  .v2-watch #player-bar { width: min(100%, calc(70vh * 16 / 9), 1000px); }
 }
 
 /* 续播提示：固定贴播放器左下（控制条上方），不再靠 Tailwind 定位 */

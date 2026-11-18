@@ -8,6 +8,11 @@ $d        = $data;
 $isSeries = !empty($d['isSeries']);
 $eps      = $d['episodes'] ?? [];
 $cast     = $d['cast'] ?? [];
+// 演员头像存的是不带斜杠的相对路径，这里补成站内绝对地址（否则详情页多级路径下 404）
+foreach ($cast as &$castMember) {
+    $castMember['img'] = nova_v2_media((string) ($castMember['img'] ?? ''));
+}
+unset($castMember);
 $related  = $d['related'] ?? [];
 $genres   = $d['genres'] ?? [];
 $epCount  = $isSeries ? count($eps) : 0;
