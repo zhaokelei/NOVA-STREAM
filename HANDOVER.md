@@ -359,3 +359,9 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
   - 开关文案随之切换：桌面「自动画中画 / Auto PiP」，手机「自动吸顶 / Auto dock」。
 - **踩坑**：改代码时 `enterPip` / `narrowMode` 的定义插入没匹配上锚点，`check()` 里直接调用导致 ReferenceError —— 整个吸顶都会挂。以后改这块务必 `grep 'var enterPip'` 确认定义存在，不能只看语法通过（`new Function` 不检查未定义变量）。
 - 实测：PC 1440 滚动后 `pipCalls=1`、`float=false`；手机 390 滚动后 `dock=true`、`rect=8,8 374x210`、`pipCalls=0`。
+
+### 2026-11-19 真机排查工具 + 高度兜底 + PC 画中画手势补偿
+- **真机（Android/iOS）不吸顶，模拟器正常** —— 两个可疑点都已处理：
+  1. **`aspect-ratio` 兼容**：`.nova-float` 原来只靠 CSS `aspect-ratio: 16/9` 定高，iOS 14 及国产 App 的老 WebView 不支持该属性 → 浮层只有宽度、高度为 0，等于"吸顶了但看不见"。现在 `enterFloat` 会 `rAF` 后按实际宽度算出高度写进 `--nova-float-h`（`width * 9/16`），CSS 用 `height: var(--nova-float-h, auto) !important` 兜底，aspect-ratio 作为第二选择。
+  2. **调试面板**：地址加 `?novafloat=1`（注意是 hash 里：`/#/watch/s/xxx?ep=1&novafloat=1`），屏幕左下角实时显示 `float / ratio / paused / ready / narrow / enabled / pip / rect / 视口`。手机上没法开控制台，靠这个定位。注意参数写在 hash 里，`location.search` 读不到，要用 `search + hash` 一起匹配。
+- **PC 画中画只成功一次**：Chrome 的 `requestPictureInPicture()` 需要 **transient user activation**（约 5 秒）。第一次滚走时往往还沾着"点击播放"的手势余温，所以能弹；回到顶部再下拉，手势早过期 → `NotAllowedError`。已加补偿：被拒后监听下一次 `pointerdown` / `keydown`，只要播放器仍在视口外就补调一次 —— 用户随手点一下页面就能进画中画。
