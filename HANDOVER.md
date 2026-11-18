@@ -220,3 +220,12 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - Redis：apt 的 `redis-server.service` 在这台机器上起不来（`libjemalloc.so.2: failed to map segment`，systemd 沙箱所致），改写 `redis-nova.service`（`ExecStart=/usr/bin/redis-server --port 6379 --bind 127.0.0.1 --dir /var/lib/nova-redis --save "" --maxmemory 128mb`）后正常；内存 128MB 上限，只做任务队列。
 - 验证：`/go/api/health` 200；home/list/search/info/watch 与 Laravel 版字段一致（13 集 / 14 演员 / 字幕 en+zh / hls 路径）；登录拿到 JWT，`admin/*` 无 token 返回 401；端到端上传 39KB 测试片 → 2 分片 → 合并 → worker 0.5s 出 `hls/gotest/index.m3u8` → `watch` 返回新片（测完已删库与产物）；`https://tv.5t.pw/go/` 页面 `health + home?lang=zh` 命中、播放页 `readyState=4`、55:47、13 集。
 - 尚未平替（PHP 版还有、Go 版没有）：TMDB 搜索与套用、i18n 翻译编辑、系列/分集的新增与编辑表单、字幕上传、剧集排序拖拽、后台页面 UI（目前只有接口）。灰度前端目前只用到只读接口，所以不影响现有页面。
+
+### 2026-11-19 Go 版补齐剩余功能（TMDB / i18n / CRUD / 字幕 / 后台 UI）
+- 新增模块：`internal/module/tmdb`（客户端+套用）、`internal/module/i18n`（翻译表读写 + AI 翻译）、`internal/module/subtitle`（字幕上传），`video` 模块补 `admin_crud.go`（剧集/影片增改查）与 `write.go` 的 `MetaPatch`（只更新给定列，避免保存一次清空别的字段）。
+- 后台界面：`internal/web/dist/admin/{index.html,admin.js,admin.css}`，被 go:embed 打包，入口 `/go/admin/`。功能：登录（JWT 存 localStorage，401 自动回登录）、影片列表（状态筛选/搜索/发布下架/播放跳转）、编辑弹层（基本信息 + TMDB 搜索套用两个 tab）、字幕上传（vtt/srt + 9 语言）、翻译编辑（9 语言标题与简介，AI 一键补缺失语言）、剧集列表与编辑、站点设置。样式只用语义 token（`--bg/--panel/--fg`），跟随系统深色，不引外部库。
+- TMDB：token 存在 `settings.tmdb_token`（服务每次调用前刷新，改完立刻生效）；**年份必须单独传 year 参数**（拼进 query 会 0 结果，PHP 版踩过）；搜索结果 24h 落盘缓存 `data/tmdb_cache`；套用时下载海报（`posters/<slug>.jpg`、`-back.jpg` / `-wide.jpg`）与演员头像（`media/cast/<tmdbId>_<personId>.jpg`），写入 `cast_json` 与中英 `title_i18n`/`overview_i18n`。
+- AI 翻译：复用站点已有的 `settings.ai_base / ai_key / ai_model`（兼容 OpenAI 的 /chat/completions），一次请求翻多种语言并要求只返回 JSON。
+- 踩坑：i18n 路由最初写成 `/:target/:id/i18n`，和 `/videos/:id`、`/series/:id` 抢同一层，Gin 路由树冲突导致请求落进 SPA 回落（返回 200 + HTML，很容易误判成功）；改成静态前缀 `/admin/i18n/:target/:id` 后正常。
+- 后台列表的「播放」链接要的是「剧集 slug + ep」而不是分集自己的 slug（`spartacus-13`），后端补了 `series_slug` 字段。
+- 验证（线上）：`/go/admin/` 登录后列表 14 条、编辑弹层带出字段、翻译弹层 9 语言且中文已填「空枪」、i18n 读取回 9 语言标题、写回 `saved:true`、AI 翻译「测试→Test」、字幕上传写入 `subtitles/spartacus-13.zh.vtt` 且列表可见（测完已删）、新建影片 id=23 并读取成功（测完已删）、TMDB 搜索在未配 token 时返回明确错误 `no_token`。
