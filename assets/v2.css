@@ -1,0 +1,172 @@
+/* =========================================================================
+   NOVA STREAM · /v2 灰度版
+   样式基线 = OuonnkiTV 线上 Tailwind 产物（assets/v2/base.css，原样引用）
+   本文件只补三类东西：
+     1) 它由 React 运行时提供、静态 HTML 需要显式给出的兜底（字体/高度）
+     2) 跨文档切页过渡（它用 AnimatePresence，我们是服务端路由）
+     3) 移动端抽屉侧栏、主题按钮等少量自有元素
+   任何视觉参数都从 base.css 的 CSS 变量取，不另造色值。
+   ========================================================================= */
+
+html, body { height: 100%; }
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* ------------------------------------------------------------- 暗色主题
+   base.css 用的是 shadcn 语义 token，模板里也只引语义类（bg-background /
+   text-muted-foreground / border-border ...），所以覆盖一遍变量即可整站变暗，
+   不需要改任何模板。hero 上的白字白按钮本来就压在图片上，暗色下同样成立。 */
+html.dark {
+  color-scheme: dark;
+  --background: oklch(14.5% 0 0);
+  --foreground: oklch(98.5% 0 0);
+  --card: oklch(20.5% 0 0);
+  --card-foreground: oklch(98.5% 0 0);
+  --popover: oklch(20.5% 0 0);
+  --popover-foreground: oklch(98.5% 0 0);
+  --primary: oklch(92.2% 0 0);
+  --primary-foreground: oklch(20.5% 0 0);
+  --secondary: oklch(26.9% 0 0);
+  --secondary-foreground: oklch(98.5% 0 0);
+  --muted: oklch(26.9% 0 0);
+  --muted-foreground: oklch(70.8% 0 0);
+  --accent: oklch(26.9% 0 0);
+  --accent-foreground: oklch(98.5% 0 0);
+  --destructive: oklch(70.4% .191 22.216);
+  --border: oklch(100% 0 0 / 12%);
+  --input: oklch(100% 0 0 / 15%);
+  --ring: oklch(55.6% 0 0);
+  --sidebar: oklch(20.5% 0 0);
+  --sidebar-foreground: oklch(98.5% 0 0);
+  --sidebar-primary: oklch(48.8% .243 264.376);
+  --sidebar-primary-foreground: oklch(98.5% 0 0);
+  --sidebar-accent: oklch(26.9% 0 0);
+  --sidebar-accent-foreground: oklch(98.5% 0 0);
+  --sidebar-border: oklch(100% 0 0 / 12%);
+  --sidebar-ring: oklch(55.6% 0 0);
+}
+
+/* icon 折叠态：文字被 size-8 + overflow-hidden 裁掉是原本行为，
+   这里再显式隐藏菜单文本，避免不同浏览器下露出半个字 */
+[data-collapsible='icon'] .v2-menu-label { display: none; }
+
+/* ---------------------------------------------------- 跨文档页面过渡动画
+   对应它 pageVariants：淡入 + 上移 8px + 4px 模糊，0.3s ease-out-quad
+   （退出态 0.2s ease-in-quad 在跨文档场景由浏览器接管，取近似） */
+@view-transition { navigation: auto; }
+
+::view-transition-old(root) {
+  animation: v2-out .2s cubic-bezier(.55, .055, .675, .19) both;
+}
+::view-transition-new(root) {
+  animation: v2-in .3s cubic-bezier(.25, .46, .45, .94) both;
+}
+@keyframes v2-in {
+  from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes v2-out {
+  from { opacity: 1; transform: none; filter: blur(0); }
+  to   { opacity: 0; transform: translateY(-8px); filter: blur(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
+
+/* ------------------------------------------------------- 移动端抽屉侧栏 */
+.v2-drawer {
+  position: fixed; inset: 0; z-index: 60; display: none;
+}
+.v2-drawer.is-open { display: block; }
+.v2-drawer-veil {
+  position: absolute; inset: 0; background: rgb(0 0 0 / .5);
+  animation: v2-veil .2s ease-out both;
+}
+.v2-drawer-panel {
+  position: absolute; inset-block: 0; left: 0; width: 16rem;
+  background: var(--sidebar); color: var(--sidebar-foreground);
+  border-right: 1px solid var(--sidebar-border);
+  padding: .5rem; display: flex; flex-direction: column; gap: .5rem;
+  animation: v2-slide .24s cubic-bezier(.25, .46, .45, .94) both;
+}
+@keyframes v2-veil { from { opacity: 0; } to { opacity: 1; } }
+@keyframes v2-slide { from { transform: translateX(-100%); } to { transform: none; } }
+
+/* --------------------------------------------------------- 滚动条（细） */
+[data-main-scroll-area] { scrollbar-width: thin; scrollbar-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent) transparent; }
+
+/* ---------------------------------------------- hero 文案入场（首屏 1 次） */
+@media (prefers-reduced-motion: no-preference) {
+  .v2-hero-enter { animation: v2-hero-in .5s cubic-bezier(.25, .46, .45, .94) both; }
+  .v2-hero-enter-1 { animation-delay: .1s; }
+  .v2-hero-enter-2 { animation-delay: .15s; }
+  .v2-hero-enter-3 { animation-delay: .2s; }
+}
+@keyframes v2-hero-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ------------------------------------------------ AspectRatio 的多档比例
+   对应它 FeaturedCarousel 的 getAspectRatio()：桌面 9/4、平板 16/9、手机 4/3 */
+.v2-hero-ar { position: relative; aspect-ratio: 9 / 4; }
+@media (max-width: 1023px) { .v2-hero-ar { aspect-ratio: 16 / 9; } }
+@media (max-width: 767px)  { .v2-hero-ar { aspect-ratio: 4 / 3; } }
+/* MediaPosterCard 的默认 aspectRatio = 2/3 */
+.v2-poster-ar { aspect-ratio: 2 / 3; }
+
+/* 滚动时侧栏整体让位（对应它的 hidden prop：gap 归零 + container 平移 + inner 淡出） */
+.v2-side-off [data-slot='sidebar-gap'] { width: 0 !important; }
+.v2-side-off [data-slot='sidebar-container'] {
+  pointer-events: none; transform: translateX(-100%); opacity: 0;
+}
+.v2-side-off [data-slot='sidebar-inner'] { opacity: 0; }
+[data-slot='sidebar-container'] { transition: transform .2s ease-out, opacity .2s ease-out, top .2s ease-out, width .2s linear; }
+
+/* ------------------------------------------------------------------------
+   产物缺失的工具类兜底
+   base.css 是按它自身源码「按需生成」的产物，模板里用到但那边没出现过的类
+   不会存在。这里按 Tailwind 默认值补齐，颜色一律引用它的变量。
+   ------------------------------------------------------------------------ */
+.appearance-none { appearance: none; }
+.flex-none { flex: none; }
+.z-0 { z-index: 0; }
+.pb-2 { padding-bottom: .5rem; }
+.bottom-5 { bottom: 1.25rem; }
+.right-5 { right: 1.25rem; }
+.max-w-\[420px\] { max-width: 420px; }
+.hover\:-translate-y-0\.5:hover { transform: translateY(-.125rem); }
+.hover\:bg-muted\/60:hover { background-color: color-mix(in oklab, var(--muted) 60%, transparent); }
+.focus\:bg-muted:focus { background-color: var(--muted); }
+.focus\:border-border:focus { border-color: var(--border); }
+.border-border\/0 { border-color: transparent; }
+.text-amber-950 { color: #3f1d0b; }
+.bg-yellow-400\/95 { background-color: rgb(250 204 21 / .95); }
+
+/* 主题图标切换（它的 dark: 变体基于 .dark 类） */
+html.dark .dark\:hidden { display: none; }
+html.dark .dark\:block { display: block; }
+
+/* icon 折叠态宽度（对应 group-data-[collapsible=icon] 的两个 calc 宽度） */
+[data-collapsible='icon'] > [data-slot='sidebar-gap'] {
+  width: calc(var(--sidebar-width-icon) + 1rem);
+}
+[data-collapsible='icon'] > [data-slot='sidebar-container'] {
+  width: calc(var(--sidebar-width-icon) + 1rem + 2px);
+}
+[data-collapsible='icon'] .peer\/menu-button {
+  width: 2rem; height: 2rem; padding: .5rem;
+}
+
+/* 手机端顶栏减负：品牌文字收起，避免与搜索框/语言/返回按钮一起横向溢出 */
+@media (max-width: 767px) {
+  .v2-brand-name { display: none; }
+  /* hero 改成固定高度，给标题/简介/按钮留出纵向空间（4:3 会太扁） */
+  .v2-hero-ar { aspect-ratio: auto; min-height: 380px; }
+}

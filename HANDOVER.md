@@ -127,3 +127,15 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 设计 token：shadcn 默认中性灰、`--radius .625rem`、Inter、`.dark`；唯一固定品牌色 `#E50914`（Netflix 红，仅续播/强调）；`--sidebar-primary` 与 `--chart-1` 是蓝色 oklch(0.488 0.243 264.376)，用于侧栏选中态。
 - 新增工具 `server_deploy/_shot_url.js`（任意 URL 截图 + 采集 CSS 变量，支持 FULL/MOBILE/WAIT/EVAL 环境变量，走本地代理），与写死 tv.5t.pw 的 `_shot.js` 并存。
 
+
+### 2026-11-18 灰度版 /v2 落地（首页 + 详情，复刻参考站骨架）
+- 目的：旧版 `app.css` 全站继续跑，另起一套新外观做灰度，两套互不干扰。入口 `/v2`、`/v2/info/s|v/<slug>`；播放/搜索仍由旧版承接（灰度版暂无播放页、无独立搜索页）。nginx 两个 vhost 都加了 `/v2` 的 location，`index.php` 里按路径前缀分派到 `v2_home` / `v2_info` 两个 view。
+- 资源分层：`assets/v2/base.css`（照搬参考站 Tailwind 4 产物，含 shadcn 语义 token）+ `assets/v2.css`（自有补充：抽屉、选中态、hero 入场）+ `assets/v2.js`（主题/抽屉/滚动隐藏/embla 初始化/搜索聚焦）+ `assets/v2/embla*.js`（本地自托管，零 CDN）。
+- 顶栏：左侧汉堡 + 品牌；中间搜索框 `max-w-[420px] flex-auto`（表单 `action=/` `method=get` `name=q`，实际搜索仍落到旧站）；右侧主题切换、语言下拉、`返回旧版`（≤640px 只留箭头图标）。
+- 侧栏：照 shadcn `variant="floating" collapsible="icon"` 结构重建（`data-slot="sidebar-gap|container|inner|content"` + `group-data-[collapsible=icon]` 尺寸规则），默认折叠成 3rem 图标条；选中态靠 `.v2-sel`（`bg-sidebar-primary`）淡入，选中项图标/文字用 `is-current` 提亮。菜单 4 项 = 首页 / 搜索 / 剧集 / 影片，底部齿轮进后台。
+- 滚动联动：内容在 `#v2-scroll` 内独立滚动，滚动时顶栏与侧栏整体上移淡出（`--sidebar-top` 4rem→0），回到顶部按钮 `#v2-totop`。
+- 类型标签清洗：TMDB 相邻类型是以 `/` 拼的一串（如 `动作/剧情`），徽章里显示成 `/Drama`。v2 侧统一 `preg_split('/[\/,、|]/')` 拆开取首个。
+- 暗色主题：`html.dark` 下覆盖 shadcn 语义 token（`--background/--card/--sidebar/--border/--primary/--muted...` 全套 OKLCH），模板一行不用改；顶栏月亮/太阳按钮切换，写 `localStorage.v2-theme`，首帧内联脚本按存储或 `prefers-color-scheme` 上色，避免闪白。
+- 中间宽度坑：`返回旧版` 在 900px 左右被压成两行（中文无空格可断行），加 `shrink-0 whitespace-nowrap` 解决；hero 的移动/平板遮罩是 `<1024px` 生效（`lg:hidden`），此时主按钮是红色 `#E50914` 通栏 + 灰胶囊次按钮，属既定设计，不是错位。
+- 侧栏/抽屉里点「搜索」原本跳旧站 `/#library`，会把用户送出灰度版：改为 `data-focus-search`，点击只关抽屉并把焦点交给顶栏搜索框（`#v2-q`），URL 不变；顶栏表单提交后仍由旧站承接，功能不断链。
+- NOVA_ASSET_VER → 20261118-25。

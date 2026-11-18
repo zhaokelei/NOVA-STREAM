@@ -273,5 +273,19 @@
   "admin.siteIconDefault": "使用默认图标",
   "admin.siteIconTooBig": "图标过大——请使用 64KB 以内的图片。",
   "admin.tmdbTokenSet": "已配置",
-  "admin.tmdbTokenNone": "未配置 — 使用内置默认令牌。"
+  "admin.tmdbTokenNone": "未配置 — 使用内置默认令牌。",
+  "v2.betaHint": "灰度预览——旧版布局未做任何改动",
+  "v2.exitOld": "返回旧版",
+  "v2.overview": "概览",
+  "v2.playlist": "播放列表",
+  "v2.synopsis": "剧情简介",
+  "v2.noSynopsis": "暂无简介。",
+  "v2.topRated": "高分佳作",
+  "v2.related": "相关推荐",
+  "v2.year": "年份",
+  "v2.rating": "评分",
+  "v2.episodeCount": "集数",
+  "v2.runtime": "时长",
+  "v2.resolution": "分辨率",
+  "v2.type": "类型"
 }

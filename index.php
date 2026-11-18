@@ -16,6 +16,7 @@
 
 require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/library.php';
+require_once __DIR__ . '/lib/v2.php';
 
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $path = '/' . trim(preg_replace('#/+#', '/', $path), '/');
@@ -161,6 +162,34 @@ if ($path === '/') {
             'playUrl'  => nova_url('watch/v/' . $video['slug']),
         ];
     }
+} elseif ($path === '/v2') {
+    // ---------------------------------------------------------------------
+    // 灰度版（V2）：独立的布局试验，原有 / 、/info 、/watch 一律不动。
+    // 播放按钮仍然跳到 /watch/…，播放器逻辑没有任何改动。
+    // ---------------------------------------------------------------------
+    header('X-Robots-Tag: noindex');
+    $view = 'v2_home';
+    $data += nova_v2_home_data();
+} elseif (preg_match('#^/v2/info/s/([a-z0-9\-]+)$#', $path, $m)) {
+    header('X-Robots-Tag: noindex');
+    $series = nova_get_series($m[1]);
+    if (!$series) {
+        http_response_code(404);
+        $view = '404';
+    } else {
+        $view = 'v2_info';
+        $data += nova_v2_detail_data('series', $series);
+    }
+} elseif (preg_match('#^/v2/info/v/([a-z0-9\-]+)$#', $path, $m)) {
+    header('X-Robots-Tag: noindex');
+    $video = nova_get_video($m[1]);
+    if (!$video) {
+        http_response_code(404);
+        $view = '404';
+    } else {
+        $view = 'v2_info';
+        $data += nova_v2_detail_data('video', $video);
+    }
 } elseif ($path === '/spartacus') {
     nova_redirect(nova_url('info/s/spartacus'), 302);
 } elseif ($path === '/admin') {
@@ -174,6 +203,14 @@ if ($path === '/') {
 
 if ($view !== 'admin') {
     header('Content-Type: text/html; charset=utf-8');
+}
+
+// 灰度版自带完整 HTML 外壳（独立 CSS/JS），不走共享的 head/foot。
+if (strpos($view, 'v2_') === 0) {
+    require NOVA_TPL . '/v2_head.php';
+    require NOVA_TPL . '/' . $view . '.php';
+    require NOVA_TPL . '/v2_foot.php';
+    exit;
 }
 
 require NOVA_TPL . '/head.php';

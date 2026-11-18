@@ -273,5 +273,19 @@
   "admin.siteIconDefault": "Using the default icon",
   "admin.siteIconTooBig": "Icon is too large — please use an image of 64KB or less.",
   "admin.tmdbTokenSet": "Token configured",
-  "admin.tmdbTokenNone": "Not configured — using the built-in default token."
+  "admin.tmdbTokenNone": "Not configured — using the built-in default token.",
+  "v2.betaHint": "Preview build — the classic layout is untouched",
+  "v2.exitOld": "Classic view",
+  "v2.overview": "Overview",
+  "v2.playlist": "Playlist",
+  "v2.synopsis": "Synopsis",
+  "v2.noSynopsis": "No synopsis yet.",
+  "v2.topRated": "Top rated",
+  "v2.related": "More like this",
+  "v2.year": "Year",
+  "v2.rating": "Rating",
+  "v2.episodeCount": "Episodes",
+  "v2.runtime": "Runtime",
+  "v2.resolution": "Resolution",
+  "v2.type": "Type"
 }

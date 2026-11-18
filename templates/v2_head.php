@@ -1,0 +1,200 @@
+<?php
+/**
+ * 灰度版外壳 —— 结构一比一对照 OuonnkiTV 的 MainLayout / Navigation / SideBar：
+ *   顶栏 = h-16 容器里浮一条 rounded-lg 卡片
+ *   侧栏 = shadcn Sidebar(floating, icon 折叠)：gap 占位 + fixed container + inner 卡片
+ *   内容 = SidebarInset > p-2 md:pl-1 > 圆角描边画框 > ScrollArea
+ * 所有 class 名直接取自它的组件源码，样式由 assets/v2/base.css（它的 Tailwind 产物）提供。
+ */
+$lang      = nova_lang();
+$meta      = nova_langs()[$lang];
+$siteTitle = nova_site_title();
+$siteIcon  = nova_site_icon();
+$isDetail  = $view === 'v2_info';
+$pageTitle = $isDetail
+    ? (string) ($data['title'] ?? $siteTitle) . ' — ' . $siteTitle
+    : $siteTitle . ' — ' . nova_site_tagline();
+$pageDesc  = $isDetail
+    ? mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($data['overview'] ?? ''))), 0, 180)
+    : nova_site_tagline();
+
+$boot = [
+    'base'    => NOVA_BASE,
+    'lang'    => $lang,
+    'art'     => $meta['art'],
+    'artLang' => nova_art_lang(),
+    'art18n'  => nova_art_i18n(),
+    'view'    => $view,
+    'subNames'=> array_map(static fn ($m) => $m['native'], nova_langs()),
+    'i18n'    => nova_i18n_payload(),
+];
+$bootJson = json_encode($boot, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+    | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+
+/** 侧栏菜单项 */
+$navItems = [
+    ['home',   nova_url('v2'),                  !$isDetail, t('nav.home'),
+     '<path d="M3 10.6 12 3l9 7.6"/><path d="M5.5 9.6V21h13V9.6"/>'],
+    // 搜索项不跳旧站首页：灰度版还没有独立搜索页，点了就地聚焦顶栏搜索框
+    // （顶栏表单提交后仍由旧站 / 处理，功能不断链），避免一次跳转把用户送出灰度版。
+    ['search', '#',                             false,      t('nav.search'),
+     '<circle cx="11" cy="11" r="7.5"/><path d="M16.6 16.6 21 21"/>'],
+    ['series', nova_url('v2') . '#rail-series', false,      t('home.series'),
+     '<rect x="2.5" y="6" width="19" height="13.5" rx="2.5"/><path d="M8 3.2 12 6l4-2.8"/>'],
+    ['films',  nova_url('v2') . '#rail-films',  false,      t('home.videos'),
+     '<rect x="2.5" y="5" width="19" height="14.5" rx="2.5"/><path d="M10 9.4 15.6 12 10 14.6z"/>'],
+];
+?>
+<!DOCTYPE html>
+<html lang="<?= h($meta['html']) ?>">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#ffffff" />
+<meta name="color-scheme" content="light dark" />
+<meta name="robots" content="noindex" />
+<title><?= h($pageTitle) ?></title>
+<meta name="description" content="<?= h($pageDesc) ?>" />
+<script>
+/* 主题必须在首屏绘制前落定，否则会闪。默认亮色（与参考站一致），用户切换后记忆。 */
+(function () {
+  try {
+    if (localStorage.getItem('nova:v2-theme') === 'dark') {
+      document.documentElement.classList.add('dark');
+    }
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="<?= h(nova_url('assets/v2/base.css')) ?>?v=<?= h(NOVA_ASSET_VER) ?>" />
+<link rel="stylesheet" href="<?= h(nova_url('assets/v2.css')) ?>?v=<?= h(NOVA_ASSET_VER) ?>" />
+<link rel="icon" href="<?= h($siteIcon !== '' ? $siteIcon : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23ff4757'/%3E%3Cpath d='M25 18 L48 32 L25 46 Z' fill='%23fff'/%3E%3C/svg%3E") ?>" />
+<script>window.NOVA = <?= $bootJson ?>;</script>
+</head>
+<body>
+
+<div id="v2-app" class="flex h-dvh flex-col overflow-hidden" style="--sidebar-top:4rem">
+
+  <!-- ============================ Navigation ============================ -->
+  <div id="v2-navwrap" class="sticky top-0 z-50 w-full overflow-hidden transition-[height] duration-200 ease-out" style="height:4rem">
+    <div id="v2-navinner" class="flex w-full justify-center transition-[opacity,transform] duration-200 ease-out">
+      <div class="h-16 w-full px-2 pt-2">
+        <nav class="border-border bg-sidebar flex h-full items-center justify-between rounded-lg border px-3 shadow-sm backdrop-blur-md">
+
+          <div class="flex flex-none items-center gap-2">
+            <button type="button" id="v2-trigger" aria-label="Toggle Sidebar"
+                    class="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground md:hidden flex size-7 items-center justify-center rounded-md transition-colors">
+              <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+            </button>
+            <a class="flex items-center gap-2" href="<?= h(nova_url('v2')) ?>">
+              <span class="bg-primary text-primary-foreground grid size-7 place-items-center rounded-md" aria-hidden="true">
+                <?php if ($siteIcon !== ''): ?>
+                <img src="<?= h($siteIcon) ?>" alt="" class="size-full rounded-md object-cover" />
+                <?php else: ?>
+                <svg class="size-3.5 fill-current" viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z"/></svg>
+                <?php endif; ?>
+              </span>
+              <p class="v2-brand-name text-accent-foreground text-lg font-bold whitespace-nowrap"><?= h($siteTitle) ?></p>
+            </a>
+          </div>
+
+          <div class="flex flex-1 items-center justify-center gap-4">
+            <div class="flex-1"></div>
+
+            <div class="flex max-w-[420px] flex-auto items-center">
+              <form class="relative w-full" role="search" action="<?= h(nova_url('/')) ?>" method="get">
+                <svg class="text-muted-foreground pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2"
+                     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <circle cx="11" cy="11" r="7.5"/><path d="M16.6 16.6 21 21"/>
+                </svg>
+                <input type="search" name="q" id="v2-q" autocomplete="off"
+                       placeholder="<?= h(t('nav.searchPh')) ?>" aria-label="<?= h(t('nav.search')) ?>"
+                       class="bg-muted/70 focus:bg-muted border-border/0 focus:border-border h-9 w-full rounded-full border pl-9 pr-3 text-sm outline-none transition-colors" />
+              </form>
+            </div>
+
+            <div class="flex flex-1 items-center justify-end gap-1">
+              <button type="button" id="v2-theme" aria-label="Theme"
+                      class="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex size-7 items-center justify-center rounded-md transition-colors">
+                <svg class="size-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>
+                </svg>
+                <svg class="hidden size-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>
+                </svg>
+              </button>
+
+              <label class="text-muted-foreground hover:text-foreground relative flex items-center transition-colors">
+                <span class="sr-only"><?= h(t('nav.lang')) ?></span>
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 3 2.6 15 0 18M12 3c-2.6 3-2.6 15 0 18"/>
+                </svg>
+                <select data-v2-lang aria-label="<?= h(t('nav.lang')) ?>"
+                        class="cursor-pointer appearance-none bg-transparent pl-1 text-xs outline-none">
+                  <?php foreach (nova_langs() as $code => $m): ?>
+                  <option value="<?= h($code) ?>"<?= $code === $lang ? ' selected' : '' ?>><?= h($m['native']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </label>
+
+              <a href="<?= h(nova_url('/')) ?>" title="<?= h(t('v2.exitOld')) ?>"
+                 class="text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs whitespace-nowrap transition-colors">
+                <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5 4 12l5 7M4 12h11"/><path d="M19 5v14"/></svg>
+                <span class="hidden sm:inline"><?= h(t('v2.exitOld')) ?></span>
+              </a>
+            </div>
+          </div>
+        </nav>
+      </div>
+    </div>
+  </div>
+
+  <div class="flex flex-1 overflow-hidden">
+
+    <!-- ============================== Sidebar =============================
+         variant=floating / collapsible=icon / state=collapsed（与截图一致） -->
+    <div id="v2-side" data-state="collapsed" data-collapsible="icon" data-variant="floating" data-side="left"
+         class="group peer text-sidebar-foreground hidden md:block"
+         style="--sidebar-width:16rem;--sidebar-width-icon:3rem">
+
+      <div data-slot="sidebar-gap"
+           class="relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-linear group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"></div>
+
+      <div data-slot="sidebar-container"
+           class="fixed bottom-0 z-10 hidden w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear md:flex top-(--sidebar-top) left-0 p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]">
+        <div data-slot="sidebar-inner"
+             class="bg-sidebar border-sidebar-border flex h-full w-full flex-col rounded-lg border shadow-sm">
+
+          <div data-slot="sidebar-content" class="flex min-h-0 flex-1 flex-col gap-2 overflow-auto group-data-[collapsible=icon]:overflow-hidden">
+            <div data-slot="sidebar-group" class="relative flex w-full min-w-0 flex-col p-2">
+              <div class="flex w-full min-w-0 flex-col gap-2">
+                <?php foreach ($navItems as [$key, $href, $active, $label, $path]): ?>
+                <a href="<?= h($href) ?>" title="<?= h($label) ?>" data-nav-key="<?= h($key) ?>"<?= $key === 'search' ? ' data-focus-search' : '' ?>
+                   class="peer/menu-button group/menu-item hover:bg-sidebar-accent hover:text-sidebar-accent-foreground relative flex h-8 w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-hidden transition-[width,height,padding] group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! <?= $active ? 'is-current' : '' ?>">
+                  <span class="v2-sel bg-sidebar-primary absolute left-0 top-0 z-0 h-full w-full rounded-md opacity-0" data-sel="<?= $active ? '1' : '0' ?>" aria-hidden="true"></span>
+                  <svg class="z-1 size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><?= $path ?></svg>
+                  <span class="v2-menu-label z-1 truncate whitespace-nowrap"><?= h($label) ?></span>
+                </a>
+                <?php endforeach; ?>
+              </div>
+            </div>
+          </div>
+
+          <div data-slot="sidebar-footer" class="flex flex-col gap-2 p-2">
+            <a href="<?= h(nova_url('admin')) ?>" title="<?= h(t('nav.admin')) ?>"
+               class="peer/menu-button hover:bg-sidebar-accent hover:text-sidebar-accent-foreground flex h-8 w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm transition-[width,height,padding] group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2!">
+              <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.5-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4 1.7 1.7 0 0 0-1.6 0z"/>
+              </svg>
+              <span class="v2-menu-label z-1 truncate whitespace-nowrap"><?= h(t('nav.admin')) ?></span>
+            </a>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- =========================== SidebarInset =========================== -->
+    <main class="bg-background relative flex h-full w-full flex-1 flex-col overflow-hidden">
+      <div class="h-full p-2 md:pl-1">
+        <div class="border-border bg-sidebar relative h-full rounded-lg border py-2 shadow-sm">
+          <div id="v2-scroll" data-main-scroll-area class="h-full overflow-y-auto overflow-x-hidden rounded-lg px-2">
