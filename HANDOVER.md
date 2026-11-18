@@ -164,3 +164,13 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 链接收口：`lib/v2.php` 里 6 处播放地址全部改指 `v2/watch/...`（卡片 `playUrl`、详情页「立即播放」、分集网格、hero 主按钮），首页/详情/播放页现在都在 v2 内闭环。
 - 验证：`wbaudit.js` 把 `/v2`、`/v2/info/s/spartacus`、`/v2/watch/s/spartacus` 加进 PAGES，六档视口全部 `bad=0`（首页 hero 报的 13 条是 embla 第二张 slide 在 `overflow-hidden` 容器内的正常位置，docW=vw 无横向滚动）；实机截图确认暗/亮主题起播、切集高亮、单片无分集区、390px 单列布局均正常。
 - NOVA_ASSET_VER → 20261118-33。
+
+### 2026-11-18 /v2 主题自动切换 + 播放页尺寸与浮层返修
+- 起因：用户反馈三件事——①播放器在窄高窗口里被压成非 16:9、画面左右留黑边、整体铺满内容区「很突兀」；②画面左上角「正在播放 / 第 N 集」浮层压住画面，还和右侧集名文字叠在一起；③顶栏语言按钮的地球图标不像「翻译」。另外要求主题按「设备夜间模式 + 日出日落」自动切换，手动改过则以手动为准。
+- 播放器尺寸：根因是模板上 `aspect-video` 与 `max-h-[65vh]` 同时存在——宽 100% 但高度被压，容器比例变成 2.2:1，ArtPlayer 只能把 16:9 画面居中，于是左右出现黑边，观感像「播放器被撑大但画面没跟上」。改为**宽度跟着高度算**：`#player-shell { width: min(100%, calc(70dvh * 16 / 9)) }`（带 `70vh` 的 `@supports` 兜底），去掉 `max-h`，外层 `.v2-watch` 仍是 `max-width:1080px` 居中。现在任何窗口比例下容器都是严格 16:9、画面铺满、不会撑满一屏。
+- 画面内浮层：v2 模板删掉 `#player-top`（`player.js` 里 `querySelector` 拿不到会自动跳过，旧站 watch.php 的不受影响），当前集改成标题下方一行 `#watch-now`（`第 N 集 · 集名`，PHP 直接从 `$data['startEp']` 匹配 `$episodes` 渲染）。同时 `player.js` 的「正在播放」不再拼集数（原来左右两处都写「第 N 集」重复）。
+- 语言图标：顶栏 globe（`circle r=9` + 三条经线）换成 lucide `languages`（「A / 文」），语义上更贴合切换语言。
+- 主题自动：`novaAutoDark()` = 设备 `prefers-color-scheme: dark` 命中即深色，否则按本地时间算日出日落（太阳赤纬 + 35° 纬度近似，误差十几分钟，实测北京 11-18 日出 6:58 / 日落 17:02 对得上）。优先级：`localStorage.v2-theme` 为 `light|dark`（手动）> 自动。设置页三态按钮的键是 `system`；**修掉一个老 bug**：以前点「跟随系统」会写 `system` 又被 `applyTheme` 覆盖成 `light`，现在 `applyTheme(..., silent)` 在 system 模式下不写库。
+- 自动模式生效时机：首帧内联脚本（`v2_head.php`，与 `v2.js` 同一套算法，含 `theme-color` meta 同步）+ `setInterval` 每分钟检查 + `visibilitychange` 补一次，跨过日出/日落静默切换（不写库、不走 startViewTransition 扩散动画）。`?theme=dark|light` 仍保留给分享与回归测试。
+- 验证：`/v2/settings` 异步点击三态 → `light`(无 dark) / `dark`(dark) / `system`(20:30 夜间自动 dark，库仍为 `system`)；默认打开（无 `?theme`）在 20:24 判定为夜间 → 自动 dark，证实时间逻辑生效。`wbaudit.js` 六档视口播放页 `bad=0`；1440/1080/390 三档截图确认无黑边、无浮层遮挡、标题下集名正确。
+- NOVA_ASSET_VER → 20261118-39。i18n 改文案 `v2.themeHint` / `v2.themeSystem`（「自动（日夜）」，9 语言回退英文兜底）。

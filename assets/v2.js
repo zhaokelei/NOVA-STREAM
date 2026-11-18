@@ -55,17 +55,48 @@
   var navinner = document.getElementById('v2-navinner');
   var side = document.getElementById('v2-side');
 
-  /* ------------------------------------------------------------ 主题切换 */
+  /* ------------------------------------------------------------ 主题切换
+     三种模式：light / dark 是手动选择（写库，永远优先）；库为空或 'system'
+     时自动——设备报了深色模式就跟设备，否则按本地时间算日出日落。
+     算法与 templates/v2_head.php 的首帧内联脚本保持一致。 */
+  var THEME_SYSTEM = 'system';
+
+  function themeMode() {
+    try {
+      var m = localStorage.getItem(THEME_KEY);
+      return (m === 'light' || m === 'dark') ? m : THEME_SYSTEM;
+    } catch (e) { return THEME_SYSTEM; }
+  }
+
+  // 日出日落近似：太阳赤纬 + 中纬度 35°，误差在十几分钟内，够判断白天黑夜。
+  function novaAutoDark() {
+    var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq && mq.matches) { return true; }          // 设备明确是夜间模式
+    var d = new Date();
+    var lat = 35 * Math.PI / 180;
+    var n = Math.floor((d - new Date(d.getFullYear(), 0, 1)) / 864e5) + 1;
+    var dec = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (284 + n) / 365);
+    var c = -Math.tan(lat) * Math.tan(dec);
+    c = Math.max(-1, Math.min(1, c));
+    var half = Math.acos(c) * 12 / Math.PI;
+    var h = d.getHours() + d.getMinutes() / 60;
+    return h < 12 - half || h >= 12 + half;          // 日出前、日落后算夜
+  }
+
   var themeBtn = document.getElementById('v2-theme');
   function isDark() { return document.documentElement.classList.contains('dark'); }
 
-  function applyTheme(dark, x, y) {
+  // silent = 自动切换（不写库、不走扩散动画），避免把用户的手动选择冲掉
+  function applyTheme(dark, x, y, silent) {
     var root = document.documentElement;
-    try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch (e) {}
+    if (!silent) {
+      try { localStorage.setItem(THEME_KEY, dark ? 'dark' : 'light'); } catch (e) {}
+    }
+    root.style.colorScheme = dark ? 'dark' : 'light';
     var meta = document.querySelector('meta[name="theme-color"]');
     if (meta) { meta.setAttribute('content', dark ? '#0a0a0a' : '#ffffff'); }
 
-    if (typeof document.startViewTransition !== 'function') {
+    if (silent || typeof document.startViewTransition !== 'function') {
       root.classList.toggle('dark', dark);
       return;
     }
@@ -82,9 +113,24 @@
       var r = themeBtn.getBoundingClientRect();
       var x = e.clientX || (r.left + r.width / 2);
       var y = e.clientY || (r.top + r.height / 2);
+      // 点一下就是手动选择（写库），从此不再跟随设备/时间
       applyTheme(!isDark(), x, y);
     });
   }
+
+  // 自动模式跨过日出/日落时静默切换；手动选过的直接跳过。
+  // 每分钟看一次，另外页面重新可见时立刻补一次（手机切回来不用等）。
+  (function autoThemeWatch() {
+    var tick = function () {
+      if (themeMode() !== THEME_SYSTEM) { return; }
+      var want = novaAutoDark();
+      if (want !== isDark()) { applyTheme(want, 0, 0, true); }
+    };
+    setInterval(tick, 60 * 1000);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) { tick(); }
+    });
+  })();
 
   /* ------------------------------------------- 滚动时收起顶栏 / 侧栏
      对应 useScrollChromeVisibility + computeNextScrollChromeState。
@@ -809,7 +855,7 @@
     var resolveDark = function (mode) {
       if (mode === 'dark') { return true; }
       if (mode === 'light') { return false; }
-      return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      return novaAutoDark();
     };
 
     Array.prototype.forEach.call(themeGroup, function (btn) {
@@ -818,7 +864,8 @@
         try { window.localStorage.setItem(THEME_KEY, mode); } catch (e) {}
         var dark = resolveDark(mode);
         var r = btn.getBoundingClientRect();
-        applyTheme(dark, r.left + r.width / 2, r.top + r.height / 2);
+        // silent 传给 applyTheme，避免它把库里的 'system' 改写成 light/dark
+        applyTheme(dark, r.left + r.width / 2, r.top + r.height / 2, mode === THEME_SYSTEM);
         paintThemeModes();
       });
     });

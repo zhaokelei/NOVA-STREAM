@@ -186,8 +186,8 @@
 
     var live = document.querySelector("#player-top .live");
     if (live) {
-      live.innerHTML = "<b>" + t("watch.nowPlaying") + "</b>" +
-        (IS_SERIES ? " &nbsp;/&nbsp; " + epLabel(cur.n) : "");
+      // 只留状态，集数交给右侧的 #player-ep-tag（原来两边都写"第 N 集"，重复）
+      live.innerHTML = "<b>" + t("watch.nowPlaying") + "</b>";
     }
     var tag = document.getElementById("player-ep-tag");
     if (tag) { tag.textContent = cur.title ? epLabel(cur.n) + " · " + cur.title : ""; }

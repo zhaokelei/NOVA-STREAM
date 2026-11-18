@@ -57,13 +57,46 @@ $navFooter = ['settings', nova_url('v2/settings'), $view === 'v2_settings', t('v
 <title><?= h($pageTitle) ?></title>
 <meta name="description" content="<?= h($pageDesc) ?>" />
 <script>
-/* 主题必须在首屏绘制前落定，否则会闪。默认亮色（与参考站一致），用户切换后记忆。 */
+/* 主题必须在首屏绘制前落定，否则会闪。
+   优先级：手动选择 > 设备深色模式 > 日出日落。
+   - 手动（localStorage 为 light/dark）：永远以它为准；
+   - 设备报了深色模式：跟设备；
+   - 设备没报深色（绝大多数桌面浏览器默认就是 light，等于"没设夜间偏好"）：
+     按本地时间算日出日落，日落后到日出前用深色。
+   算法与 assets/v2.js 里的 novaAutoDark() 必须保持一致。 */
 (function () {
+  var K = 'nova:v2-theme', dark = false;
+  function byTime() {
+    var d = new Date();
+    var lat = 35 * Math.PI / 180;                      // 中纬度近似，宁可用不到也不引地理权限
+    var n = Math.floor((d - new Date(d.getFullYear(), 0, 1)) / 864e5) + 1;
+    var dec = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (284 + n) / 365);
+    var c = -Math.tan(lat) * Math.tan(dec);
+    c = Math.max(-1, Math.min(1, c));
+    var half = Math.acos(c) * 12 / Math.PI;            // 半昼长（小时）
+    var h = d.getHours() + d.getMinutes() / 60;
+    return h < 12 - half || h >= 12 + half;
+  }
   try {
-    if (localStorage.getItem('nova:v2-theme') === 'dark') {
-      document.documentElement.classList.add('dark');
+    var q = new URLSearchParams(location.search).get('theme');
+    if (q === 'dark' || q === 'light') {
+      dark = q === 'dark';
+      localStorage.setItem(K, q);
+    } else {
+      var saved = localStorage.getItem(K);
+      if (saved === 'dark' || saved === 'light') {
+        dark = saved === 'dark';
+      } else {
+        var mq = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+        dark = (mq && mq.matches) ? true : byTime();
+      }
     }
   } catch (e) {}
+  if (dark) { document.documentElement.classList.add('dark'); }
+  document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+  // 手机浏览器地址栏配色，跟着首次落定的主题走（applyTheme 之后会再更新）
+  var meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) { meta.setAttribute('content', dark ? '#0a0a0a' : '#ffffff'); }
 })();
 </script>
 <link rel="stylesheet" href="<?= h(nova_url('assets/v2/base.css')) ?>?v=<?= h(NOVA_ASSET_VER) ?>" />
@@ -144,8 +177,10 @@ $navFooter = ['settings', nova_url('v2/settings'), $view === 'v2_settings', t('v
 
               <label class="text-muted-foreground hover:text-foreground relative flex items-center transition-colors">
                 <span class="sr-only"><?= h(t('nav.lang')) ?></span>
-                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 3 2.6 15 0 18M12 3c-2.6 3-2.6 15 0 18"/>
+                <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <!-- 翻译图标（A/文），比地球更贴合「切换语言」 -->
+                  <path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/>
+                  <path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>
                 </svg>
                 <select data-v2-lang aria-label="<?= h(t('nav.lang')) ?>"
                         class="cursor-pointer appearance-none bg-transparent pl-1 text-xs outline-none">

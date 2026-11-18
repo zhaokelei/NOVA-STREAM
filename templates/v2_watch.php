@@ -22,6 +22,13 @@ $genres    = array_values(array_filter(array_map(
     preg_split('/[\/,、|]/u', (string) ($row['genres'] ?? '')) ?: []
 )));
 
+// 当前播放的集（用于标题下方的「第 N 集 · 集名」）
+$curEpN    = (int) ($data['startEp'] ?? 1);
+$curEpName = '';
+foreach ($episodes as $e) {
+    if ((int) ($e['n'] ?? 0) === $curEpN) { $curEpName = trim((string) ($e['title'] ?? '')); break; }
+}
+
 $watchCfg = [
     'mode'     => $mode,
     'title'    => $title,
@@ -52,23 +59,19 @@ $watchJson = json_encode($watchCfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLAS
 
   <?php if ($episodes): ?>
 
-  <!-- 播放器：16:9 圆角黑底卡片 -->
-  <div class="relative aspect-video max-h-[65vh] w-full overflow-hidden rounded-lg bg-black" id="player-shell">
+  <!-- 播放器：严格 16:9，宽度跟着视口高度走（见 v2.css .v2-watch #player-shell），
+       不再用 max-h 硬压高度——那样会把容器压扁、视频左右留黑边 -->
+  <div class="relative mx-auto aspect-video w-full overflow-hidden rounded-lg bg-black" id="player-shell">
     <div class="relative h-full w-full" id="player-frame">
       <div id="art" class="absolute inset-0"></div>
 
-      <!-- 左上角正在播放 -->
-      <div id="player-top" class="pointer-events-none absolute top-3 left-3 z-30 hidden items-center gap-2 sm:flex">
-        <span class="live text-[11px] font-medium text-white/80"><b></b></span>
-        <span class="text-[11px] text-white/60" id="player-ep-tag"></span>
-      </div>
+      <!-- 当前集名放在播放器外面（页面标题下方），画面里不再压任何文字 -->
 
-      <!-- 续播提示 -->
-      <div id="resume-toast" role="status" aria-live="polite"
-           class="v2-toast bg-card text-card-foreground border-border absolute bottom-16 left-3 z-20 max-w-[calc(100%-1.5rem)] items-center gap-2 rounded-lg border px-3 py-2 text-xs shadow-lg sm:left-4">
+      <!-- 续播提示（贴左下、控制条上方；样式全在 v2.css，不依赖工具类） -->
+      <div id="resume-toast" role="status" aria-live="polite" class="v2-toast">
         <span id="resume-text"></span>
-        <button type="button" id="resume-restart" class="bg-primary text-primary-foreground rounded px-2 py-0.5 text-[11px] font-medium"><?= h(t('watch.startOver')) ?></button>
-        <button type="button" id="resume-dismiss" aria-label="×" class="text-muted-foreground hover:text-foreground px-1 text-sm leading-none">✕</button>
+        <button type="button" id="resume-restart"><?= h(t('watch.startOver')) ?></button>
+        <button type="button" id="resume-dismiss" aria-label="×">✕</button>
       </div>
 
       <!-- 错误层 -->
@@ -101,6 +104,12 @@ $watchJson = json_encode($watchCfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLAS
   <!-- 标题与元信息 -->
   <div class="mt-5">
     <h1 class="text-xl font-semibold tracking-tight sm:text-2xl" id="watch-title"><?= h($title) ?></h1>
+    <?php if ($isSeries): ?>
+      <!-- 当前剧集：原来压在画面左上角，遮住画面又和集名重叠，现在落到标题下面 -->
+      <p class="text-muted-foreground mt-1 text-sm" id="watch-now">
+        <span class="text-foreground font-medium"><?= h(t('watch.episodeN', ['n' => $curEpN])) ?></span><?php if ($curEpName !== ''): ?><span> · <?= h($curEpName) ?></span><?php endif; ?>
+      </p>
+    <?php endif; ?>
     <div class="text-muted-foreground mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs" id="watch-meta">
       <span class="bg-muted text-foreground rounded px-1.5 py-0.5 font-medium"><?= h($isSeries ? t('home.series') : t('card.film')) ?></span>
       <?php if ($isSeries): ?>

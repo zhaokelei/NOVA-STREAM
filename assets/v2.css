@@ -247,3 +247,68 @@ a.is-current:hover { color: var(--sidebar-primary-foreground); }
 @media (max-width: 380px) {
   #v2-navwrap label:has(select[data-v2-lang]) { display: none; }
 }
+
+/* ==========================================================================
+   v2 播放页：舞台宽度 + 播放器内浮层
+   刻意不依赖 Tailwind 工具类 —— assets/v2/base.css 是参考站的编译产物，
+   bottom-16 / max-w-[...] 这类未必收录，写死才可靠。也不依赖主题变量：
+   播放器里永远是深色画面，浮层用固定深色玻璃底 + 白字，亮暗主题都清楚。
+   ========================================================================== */
+.v2-watch { max-width: 1080px; margin-inline: auto; }
+
+/* 播放器尺寸：保持严格 16:9，宽度取「内容区宽」和「视口高度装得下的宽」的较小值。
+   以前用 max-h 直接压高度，容器被压成 2.2:1，视频只能居中留左右黑边，看着很突兀 */
+.v2-watch #player-shell { width: min(100%, calc(70dvh * 16 / 9)); }
+@supports not (height: 1dvh) {
+  .v2-watch #player-shell { width: min(100%, calc(70vh * 16 / 9)); }
+}
+
+/* 续播提示：固定贴播放器左下（控制条上方），不再靠 Tailwind 定位 */
+.v2-watch #resume-toast {
+  position: absolute; left: 12px; bottom: 68px; z-index: 25;
+  display: none; align-items: center; gap: 10px;
+  max-width: calc(100% - 24px);
+  padding: 8px 10px 8px 12px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 10px;
+  background: rgb(10 13 22 / 0.94);
+  color: #fff; font-size: 12.5px; line-height: 1.35;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.v2-watch #resume-toast.show { display: flex; animation: v2-toast-in 0.18s ease-out; }
+.v2-watch #resume-toast #resume-text { min-width: 0; }
+.v2-watch #resume-toast button {
+  flex: none; border: 0; border-radius: 6px; padding: 5px 11px;
+  font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.v2-watch #resume-toast #resume-restart { background: #fff; color: #0a0a0a; }
+.v2-watch #resume-toast #resume-dismiss { background: transparent; color: rgb(255 255 255 / 0.6); padding: 4px 6px; font-size: 14px; line-height: 1; }
+.v2-watch #resume-toast #resume-dismiss:hover { color: #fff; }
+@media (max-width: 640px) {
+  /* 手机窄屏、播放器本来就矮：提示挪到顶部（此时左上「正在播放」是隐藏的），
+     免得压在中间播放键和底部控制条之间 */
+  .v2-watch #resume-toast { top: 10px; bottom: auto; font-size: 12px; gap: 8px; }
+}
+
+/* 流媒体信息面板（player.js 生成 .vi-panel / .vi-row / .vi-k / .vi-v） */
+.v2-watch .art-info { display: none !important; }
+.v2-watch .vi-panel {
+  position: absolute; top: 12px; left: 12px; z-index: 50;
+  display: none; width: max-content;
+  max-width: min(640px, calc(100% - 24px));
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.8);
+  color: #fff; text-align: left; pointer-events: none;
+  box-shadow: 0 8px 26px rgb(0 0 0 / 0.45);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 12px; line-height: 1.6;
+}
+.v2-watch .vi-panel.show { display: block; }
+.v2-watch .vi-row { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 10px; }
+.v2-watch .vi-k { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgb(255 255 255 / 0.95); }
+.v2-watch .vi-v { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .v2-watch .vi-panel { top: 10px; left: 10px; max-width: calc(100% - 20px); font-size: 10.5px; line-height: 1.5; }
+}

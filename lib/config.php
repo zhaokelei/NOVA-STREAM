@@ -22,7 +22,7 @@ define('NOVA_DB', NOVA_DATA . '/nova.db');
 define('NOVA_TITLE', 'NOVA STREAM');
 define('NOVA_ACCENT', '#ff4757');
 /** Bumped on deploy so browsers re-fetch the stylesheet and player bundle. */
-define('NOVA_ASSET_VER', '20261118-33');
+define('NOVA_ASSET_VER', '20261118-39');
 
 /** Absolute URL path prefix (the site lives at the root of its vhost). */
 define('NOVA_BASE', '');
