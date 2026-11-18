@@ -193,3 +193,11 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 坑：`NovaRepo::seriesBySlug()/videoBySlug()` 返回 `DB::select()` 的 `stdClass`，返回类型写成 `?array` 会抛 TypeError → 500，改成 `?object`。i18n 键名必须用模板里真实存在的（`v2.overview` / `v2.searchTitle`，别臆造 `v2.tabOverview`）。
 - 验证（线上 https://tv.5t.pw/gray/）：首页 hero+海报行、详情页 3 tab+13 集、播放页 `video.readyState=4` 时长 55:47、列表页筛选 chips、搜索「斯巴达」1 条 —— 均通过；截图与 `/v2` 像素级一致。
 - 已知未做：侧栏「收藏/历史/设置」仍跳旧版 `/v2/*`（灰度内暂未实现本地存储版）；hero 轮播只渲染首帧（embla 未接）；分类页/演员页未拆。
+
+### 2026-11-18 灰度版收尾（lucide 设置图标 / 收藏·历史·设置三页 / hero 轮播）—— 追加在上面条目之后
+- 设置按钮统一成 lucide-settings：`v2_head.php` 的 `$navFooter` 图标路径与 `svg` 的 class 都换成官方 lucide 形状（`lucide lucide-settings` + 12 齿 path + r=3 圆），灰度静态壳 `index.html` 的两处（桌面侧栏 / 移动抽屉）同步。原来那个手绘齿轮 path 已删净。
+- 灰度补全三页：`#/favorites`、`#/history`、`#/settings`，结构与 `v2_favorites.php` / `v2_history.php` / `v2_settings.php` 一一对应，**共用同一份 localStorage**（`nova:v2-favs`、`nova:recent`、`nova:v2-theme`、`nova:v2-lang`），所以灰度版与正式版之间收藏和进度是通的。
+- 详情页补上「加入收藏」按钮（之前漏了）：写 `nova:v2-favs`，键是 `series:slug` / `video:slug`，按下态用 `aria-pressed` + 爱心填充 + 文案切换。
+- 侧栏「收藏/历史/设置」改 hash 路由：桌面侧栏按 `data-nav-key` 改写，移动抽屉那套按 `href="/v2/..."` 兜底改写，两套都在点击时 capture 拦掉默认跳转。
+- hero 轮播接上 embla：`hero.slice(0,5)` 全渲染成 slides，`EmblaCarousel` 就绪就 loop + 6s autoplay，`select` 时切 copy 层 `opacity-100/0` 与内部 `translate-y`；embla 没加载到就退化成静态首帧（不影响首屏）。
+- 验证（线上）：首页 2 张 hero 循环、详情收藏点击后 `aria-pressed=true` 且库为 `["series:spartacus"]`、收藏空态/历史 27%·1 小时前/设置三态（点深色后 `html.dark` 生效，语言 select 为 zh）；`wbaudit` 六档视口 × 详情/收藏/历史/设置 全部 `bad=0`。

@@ -44,7 +44,7 @@ $navItems = [
      '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/><path d="M12 8v4.5l3 1.8"/>'],
 ];
 $navFooter = ['settings', nova_url('v2/settings'), $view === 'v2_settings', t('v2.settingsTitle'),
-     '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2 2 2 0 1 1-4 0 1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15a2 2 0 1 1 0-4 1.7 1.7 0 0 0 1.5-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4a2 2 0 1 1 4 0 1.7 1.7 0 0 0 2.9 1.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 11a2 2 0 1 1 0 4 1.7 1.7 0 0 0-1.6 0z"/>'];
+     '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3" />'];
 ?>
 <!DOCTYPE html>
 <html lang="<?= h($meta['html']) ?>">
@@ -268,7 +268,7 @@ $navFooter = ['settings', nova_url('v2/settings'), $view === 'v2_settings', t('v
             <a href="<?= h($fHref) ?>" title="<?= h($fLabel) ?>" data-nav-key="<?= h($fKey) ?>"
                class="peer/menu-button group/menu-item hover:bg-sidebar-accent hover:text-sidebar-accent-foreground relative flex h-10 w-full items-center gap-2 overflow-hidden rounded-md p-2 text-left text-sm outline-hidden transition-[width,height,padding] group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! <?= $fActive ? 'is-current' : '' ?>">
               <span class="v2-sel bg-sidebar-primary absolute left-0 top-0 z-0 h-full w-full rounded-md opacity-0" data-sel="<?= $fActive ? '1' : '0' ?>" aria-hidden="true"></span>
-              <svg class="z-1 size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><?= $fPath ?></svg>
+              <svg class="z-1 size-4 shrink-0 lucide lucide-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><?= $fPath ?></svg>
               <span class="v2-menu-label z-1 flex w-full items-center justify-between">
                 <span class="truncate"><?= h($fLabel) ?></span>
                 <span class="text-muted-foreground z-1 text-xs">v2.0.5</span>
