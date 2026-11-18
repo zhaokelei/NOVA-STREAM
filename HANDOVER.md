@@ -341,3 +341,12 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
   - 阈值放宽：可见比例 < 0.2 触发，> 0.5 收回。
 - **全屏横屏**：iOS Safari 不支持 `screen.orientation.lock()`，DOM 全屏锁不了横屏；所以 iOS 上把全屏按钮改走 `video.webkitEnterFullscreen()`（原生播放器，系统自动横屏）。Android 仍用 ArtPlayer 的 DOM 全屏（`autoOrientation: true`），并在 `fullscreenchange` 里显式 `screen.orientation.lock("landscape")`。
 - 实测（390 视口）：滚动后 `float=true`、`rect=8,8 374x210`、`ratio=0`、`paused=false`。
+
+### 2026-11-19 吸顶闪烁修复 + 首页禁用缓存
+- **闪烁根因**：为了修 iOS 不吸顶，我把判定从「父容器」改成「播放器自身」。但吸顶后播放器本身被 `position: fixed` 到顶部，**它自己就永远在视口里** → 每次 `check()` 都判成"已回到位置" → `exitFloat()` → 元素回到文档流又滚出视口 → 再 `enterFloat()`…… 60fps 来回切，表现就是一直闪。
+- 修法：
+  1. 吸顶时插入一个 `div.nova-float-placeholder`（高 = 原播放器高度）在文档流原位，**浮起期间用占位块量可见比例**，未浮起时量播放器本身；
+  2. 状态切换加 220ms 防抖（`lastSwitch`），避免临界点抖动；
+  3. 收回时移除占位块。
+- 实测（390 视口）：下拉到 1200 → 切换 1 次吸顶；继续下拉到 1800 → 仍是 1 次（不闪）；滚回顶部 → 共 2 次，`rect` 从 8 恢复到 113，占位块已清理。
+- **缓存**：`https://tv.5t.pw/` 现在返回 `Cache-Control: no-cache, no-store, must-revalidate` + `expires` 过去时间（nginx `location = /` 里加 `expires -1`）。以后改版不会再出现「刷新了还是旧界面」。iOS 上首次仍需手动清一次 Safari 网站数据。
