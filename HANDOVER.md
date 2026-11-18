@@ -365,3 +365,9 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
   1. **`aspect-ratio` 兼容**：`.nova-float` 原来只靠 CSS `aspect-ratio: 16/9` 定高，iOS 14 及国产 App 的老 WebView 不支持该属性 → 浮层只有宽度、高度为 0，等于"吸顶了但看不见"。现在 `enterFloat` 会 `rAF` 后按实际宽度算出高度写进 `--nova-float-h`（`width * 9/16`），CSS 用 `height: var(--nova-float-h, auto) !important` 兜底，aspect-ratio 作为第二选择。
   2. **调试面板**：地址加 `?novafloat=1`（注意是 hash 里：`/#/watch/s/xxx?ep=1&novafloat=1`），屏幕左下角实时显示 `float / ratio / paused / ready / narrow / enabled / pip / rect / 视口`。手机上没法开控制台，靠这个定位。注意参数写在 hash 里，`location.search` 读不到，要用 `search + hash` 一起匹配。
 - **PC 画中画只成功一次**：Chrome 的 `requestPictureInPicture()` 需要 **transient user activation**（约 5 秒）。第一次滚走时往往还沾着"点击播放"的手势余温，所以能弹；回到顶部再下拉，手势早过期 → `NotAllowedError`。已加补偿：被拒后监听下一次 `pointerdown` / `keydown`，只要播放器仍在视口外就补调一次 —— 用户随手点一下页面就能进画中画。
+
+### 2026-11-19 吸顶改成内联样式（彻底绕开 CSS 缓存）
+- **真机现象（安卓截图）**：调试面板 `float=true`（class 已加）但 `rect=33,-945`、宽度仍是 293（原宽度），说明 `v2.css` 里 `.nova-float` 那几条规则在手机上根本没生效 —— 手机加载的是**旧版 CSS**（旧 index.html 引旧版本号，浏览器又有缓存）。只靠 class + CSS 的做法在真机缓存面前不可靠。
+- **改法**：`enterFloat` 里直接写内联 `!important` 样式（position/top/left/right/width/height/z-index/border-radius/overflow/box-shadow），CSS 文件里那套只作兜底。内联优先级最高，**CSS 是旧版也能吸顶**。`exitFloat` 时把这批内联属性一并 `removeProperty` 清干净。
+- 实测：吸顶 `pos=fixed rect=8,8 373x210`；滚回 `pos` 已清空、`rect=29,113 332x187`，无残留。
+- 另：iPhone 那张截图 `ratio=0.92`，说明只滚了一点点，尚未达到触发阈值（<0.2），不是失败。
