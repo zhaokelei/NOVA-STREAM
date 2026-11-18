@@ -229,3 +229,12 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 踩坑：i18n 路由最初写成 `/:target/:id/i18n`，和 `/videos/:id`、`/series/:id` 抢同一层，Gin 路由树冲突导致请求落进 SPA 回落（返回 200 + HTML，很容易误判成功）；改成静态前缀 `/admin/i18n/:target/:id` 后正常。
 - 后台列表的「播放」链接要的是「剧集 slug + ep」而不是分集自己的 slug（`spartacus-13`），后端补了 `series_slug` 字段。
 - 验证（线上）：`/go/admin/` 登录后列表 14 条、编辑弹层带出字段、翻译弹层 9 语言且中文已填「空枪」、i18n 读取回 9 语言标题、写回 `saved:true`、AI 翻译「测试→Test」、字幕上传写入 `subtitles/spartacus-13.zh.vtt` 且列表可见（测完已删）、新建影片 id=23 并读取成功（测完已删）、TMDB 搜索在未配 token 时返回明确错误 `no_token`。
+
+### 2026-11-19 Go 前端修复（语言失效 / 点击跳 /v2 / 一直加载中）+ 设置页补齐 + 批量与排序
+- **点击全跳 /v2、首页一直「加载中」的根因**：`gray.js` 的 `boot()` 里 `applyShellI18n` 被 `ReferenceError` 打断 —— 我在重写 `renderSettings()` 时用 `s[:start] + 新代码 + s[end:]` 覆盖了同一区间里刚插入的 helper 函数（`applyShellI18n` / `setupScrollHide` / `VERSION` / `ADMIN_HREF`）。`route()` 在异常之后，所以既没有内容也没有 hash 改写，链接保持 `/v2`。已补回这些函数，并给 `start()` 加了 try/catch：异常会显示在页面顶部的红条并写入 `window.__novaErr`，下次能直接看到。
+- **语言失效的根因有两个**：① `LANG` 的第二优先级取了 `document.documentElement.lang`，而静态壳是抓取时的中文快照（`zh-CN`），等于把所有访客钉成中文；改成 `?lang=` → `localStorage` → `navigator.languages` → zh。② 字典 `fetch('/i18n/<lang>.json')` 是绝对路径，`/go/` 下取不到；改成按部署前缀取并回落，同时把 9 个 `web/i18n/*.json` 打进 `internal/web/dist/i18n/`。另外补了 `applyShellI18n()` 替换静态壳的死文本（搜索框 placeholder、主菜单、导航四项、返回旧版、顶栏语言下拉），否则会出现「顶栏中文 + 内容英文」的割裂。
+- **页面慢的根因**：nginx 的 `gzip_proxied` 不包含 `any`，反代过来的 Go 响应不压缩 —— `gray.js` 59KB 要 7 秒。vhost 里加 `gzip_proxied any;` 后压到 16KB / 2.3 秒。（顺带确认 `/go/` 需要 `proxy_set_header Connection "";`，否则 keepalive 复用会挂到超时。）
+- **设置页补齐到与 v2 一致**：外观（浅色/深色/自动日夜）、滚动时收起导航开关（`nova:v2-scroll-hide`，语义与 v2.js 相同：下滚 24px 收起、上滚 16px 展开）、界面语言（9 种）、本机数据（收藏 N 个 / 记录 N 条，可清空）、关于（站点、资源版本、当前外观、打开后台 `/go/admin/`、返回旧版）。
+- **批量操作**：`POST /api/admin/videos/batch {action: publish|unpublish|delete, ids}`，前端列表加全选列与批量条（已选 N 项 / 批量发布 / 批量下架 / 批量删除，删除只删库记录、媒体文件保留，需二次确认）。
+- **分集拖拽排序**：`PUT /api/admin/series/:id/order {ids}`，服务端校验「只能排自己名下的分集」，按数组重写 `episode_no` 与 `sort_order`；后台剧集弹层新增「分集排序」tab，HTML5 拖拽 + 保存顺序。
+- 验证：`/go/?lang=en` → `placeholder=Search videos…`、`<html lang=en>`、5 张卡片、链接全为 `#/`；设置页三个主题按钮 + 收起导航开关 + 语言下拉 + 清空按钮齐全；排序接口 `ordered:13`；批量发布 `affected:1`、批量删除不存在 id `affected:0`；后台「分集排序」tab 列出 13 集（第1集 The Red Serpent …）。
