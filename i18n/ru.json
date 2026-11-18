@@ -175,6 +175,7 @@
   "admin.confirmDelete": "Delete this video and all its files?",
   "admin.saved": "Saved",
   "admin.processing": "Processing",
+  "admin.queued": "Queued",
   "admin.draft": "Draft",
   "admin.published": "Published",
   "admin.failed": "Failed",

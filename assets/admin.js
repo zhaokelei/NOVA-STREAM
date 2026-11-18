@@ -21,7 +21,8 @@
     sel: {},
     busy: false,
     dash: null,
-    queueTimer: null
+    queueTimer: null,
+    videoTimer: null
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -825,7 +826,17 @@
       renderBulk();
       var c = $("video-count");
       if (c) { c.textContent = tv("admin.total", { n: state.total }); }
+      scheduleVideoPoll();
     }).catch(function () {});
+  }
+
+  /** Keep the video list live while a transcode is running (3s). */
+  function scheduleVideoPoll() {
+    if (state.videoTimer) { clearTimeout(state.videoTimer); state.videoTimer = null; }
+    var busy = state.videos.some(function (v) { return v.status === "processing" || v.status === "queued"; });
+    var panel = document.querySelector('[data-panel="videos"]');
+    if (!busy || !panel || panel.hidden) { return; }
+    state.videoTimer = setTimeout(function () { loadVideos(); }, 3000);
   }
 
   function renderVideos() {
@@ -877,11 +888,20 @@
     meta.appendChild(el("span", "", humanBytes(v.size)));
     meta.appendChild(el("span", "dot"));
     meta.appendChild(el("span", "", t("admin.views") + " " + v.views));
-    if (v.status === "processing") {
+    var busy = v.status === "processing" || v.status === "queued";
+    if (busy) {
       meta.appendChild(el("span", "dot"));
-      meta.appendChild(el("span", "", t("admin.converting") + " " + v.progress + "%"));
+      meta.appendChild(el("span", "",
+        (v.status === "queued" ? t("admin.queued") : t("admin.converting")) + " " + (v.progress || 0) + "%"));
     }
     main.appendChild(meta);
+    if (busy) {
+      var pw = el("div", "vrow-prog");
+      var pf = el("span");
+      pf.style.width = Math.max(0, Math.min(100, v.progress || 0)) + "%";
+      pw.appendChild(pf);
+      main.appendChild(pw);
+    }
     if (v.status === "failed" && v.error) {
       main.appendChild(el("p", "vrow-err", v.error));
     }
@@ -894,7 +914,7 @@
     } else if (v.status === "failed") {
       actions.appendChild(button(t("admin.retry"), function () { retryJob(v); }, "primary"));
     }
-    if (v.status !== "processing") {
+    if (!busy) {
       actions.appendChild(button(t("admin.edit"), function () { openVideo(v); }));
       actions.appendChild(featuredBtn("video", v));
     }

@@ -51,7 +51,7 @@ $watchJson = json_encode($watchCfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLAS
         <span><?= h(t('home.episodes', ['n' => count($episodes)])) ?></span>
       <?php else: ?>
         <span class="pill accent"><?= h(t('card.film')) ?></span>
-        <?php if ($first && $first['minutes']): ?><span><?= h(nova_fmt_duration($first['duration'])) ?></span><?php endif; ?>
+        <?php if ($first && !empty($first['minutes'])): ?><span><?= h(nova_fmt_duration((float) ($first['dur'] ?? 0))) ?></span><?php endif; ?>
       <?php endif; ?>
       <?php if ($res): ?><span class="sep"></span><span><?= h($res) ?></span><?php endif; ?>
       <?php if ($showYear): ?><span class="sep"></span><span><?= h($showYear) ?></span><?php endif; ?>

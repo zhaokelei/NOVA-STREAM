@@ -1385,7 +1385,25 @@ button { cursor: pointer; }
 .badge.published { color: #5fe0a0; border-color: rgba(53, 208, 127, .45); background: rgba(53, 208, 127, .1); }
 .badge.draft { color: #ffc857; border-color: rgba(255, 200, 87, .4); background: rgba(255, 200, 87, .08); }
 .badge.processing { color: #79a4ff; border-color: rgba(121, 164, 255, .45); background: rgba(121, 164, 255, .1); }
+.badge.queued { color: #c9a2ff; border-color: rgba(201, 162, 255, .45); background: rgba(201, 162, 255, .1); }
 .badge.failed { color: #ff8f99; border-color: rgba(255, 71, 87, .45); background: rgba(255, 71, 87, .1); }
+
+/* Inline transcode progress bar inside a video row */
+.vrow-prog {
+  margin-top: 7px;
+  height: 4px;
+  max-width: 280px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .09);
+  overflow: hidden;
+}
+.vrow-prog span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #4c6ef5, #ff4757);
+  transition: width .3s;
+}
 
 .vrow-edit {
   grid-column: 1 / -1;

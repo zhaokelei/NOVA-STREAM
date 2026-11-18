@@ -175,6 +175,7 @@
   "admin.confirmDelete": "删除这个视频及其全部文件？",
   "admin.saved": "已保存",
   "admin.processing": "处理中",
+  "admin.queued": "排队中",
   "admin.draft": "草稿",
   "admin.published": "已发布",
   "admin.failed": "失败",

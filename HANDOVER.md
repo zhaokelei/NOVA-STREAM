@@ -68,6 +68,8 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 8. Jellyfin（jellyfin.5t.pw，已 stop+disable 但文件保留）：品牌 calix；12.4 API 认证头用 `Authorization`；UI 语言存 localStorage `<userId>-language`；静态资源 base `/web/`。**用户明确不要 Jellyfin HLS**（12.4 对 HTTP strm 用 libx264 重编码 CPU 爆炸），只留 MP4 Direct Play。
 9. 防盗链（Referer 白名单）只加在媒体 location，不要加到页面 location。
 10. 服务器 swappiness 已调 10；MySQL 已停（无业务库）；grep 线上 JSON 键注意 `admin.` 前缀；`/admin` curl 默认协商英文，验证中文要带 `Accept-Language`。
+11. `nova_episode_payload()` 的时长键是 **`dur`（秒）/ `minutes`（分钟）**，没有 `duration`——模板里写 `$ep['duration']` 会报 Undefined array key（PHP 8.2 直接显示在页面上）。
+12. 后台视频列表的 `progress` 是 DB 镜像列，只在 `?a=job` 时同步；`videos` 接口已改为对 processing/queued 行实时读 `.prog` 并回写，新加列表接口别漏这段。
 
 ## 四、当前状态（2026-11-16）
 
@@ -77,14 +79,6 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 服务器侧：Jellyfin 与 MySQL 已停用（文件保留，可 systemctl start 恢复）；swap 已清；swappiness=10。
 - 服务器上跑着与本项目无关的其他服务（fastapi/mysqld容器/next-server/x-ui/traefik 等），**不要动它们**。
 
-
-### 2026-11-18 新增影片《空枪》上传（外部 m3u8 → 站点）
-- 用户给 ffzy m3u8（43879_0f775ddc），服务器 IP 被资源站地区封锁（403 region denied），只能本地下载再传。
-- 过程踩坑：① Git Bash xargs 断言崩溃，分片下载改 python ThreadPoolExecutor(16)；② 工作区安全删除钩子（SAFE_DELETE_BULK_CONFIRM_REQUIRED，阈值 50）系统级拦截 yt-dlp 并发模式的分片清理，连系统临时目录也拦，yt-dlp 并发下载在此环境不可用，纯 python 只下载不删除可行；③ 分片"失败"其实是小分片 <100KB 被校验阈值误杀，阈值降到 5KB 解决；④ 后台进程用 trailing & 会被 Bash 工具清理，必须用 run_in_background 托管；⑤ rm 在工作区被 safe-delete 钩子拦截，用 mv 隔离。
-- 用户最终自己下载了 MP4（1.28GB，9625s，1280×536 h264+aac），SFTP 上传 18 分钟（sshkit paramiko，1.2MB/s）。ffzy vod_id 43879 元数据是错的（标 CRISIS 日剧），用户确认内容是电影《空枪》（TMDB #1567937，英文名 V，2026，rating 6.9）。
-- 入库流程（可复用）：mv 到 media/<slug>.mp4 → CLI php INSERT videos（slug=kongqiang, src_mp4, tmdb_id/type 预写）→ nova_tmdb_apply_video → 写 data/queue/<id>.job 触发 nova-worker（ffmpeg copy 切片 970 段仅 35s）→ UPDATE status=published。
-- 坑：process.php 转码完成会自动刮削+抓帧，抓帧覆盖 TMDB 海报、自动刮削会清掉 9 语言 title_i18n——**转码后要重新跑一次 nova_tmdb_apply_video**。
-- 《空枪》是 2026 新片，TMDB 数据不全：title_i18n 只有 zh（其他语言翻译缺失）、overview 4 语言、genres 空。TMDB 数据完善后重跑 apply 即可补全。
 
 ## 五、待办候选（接手后可做）
 
@@ -100,3 +94,19 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 完成上述全部功能并上线（详见第二、四节）。源码首次提交 `987dda2` 推送至私有仓库，README + 本文档入库。
 - 服务器运维：停止 Jellyfin（用户决定弃用其 HLS）；查明「内存充足却用 swap」根因（换出冷页不会自动换回，fastapi/mysqld 占 540MB），清空 swap 并 swappiness 60→10 持久化；停用空跑 MySQL。
 - 上传 GitHub 前安全清理：config.php 真实 TMDB token → 空占位；验证无密码/密钥入库；.gitignore 排除 data/。
+
+### 2026-11-18 新增影片《空枪》上传（外部 m3u8 → 站点）
+- 用户给 ffzy m3u8（43879_0f775ddc），服务器 IP 被资源站地区封锁（403 region denied），只能本地下载再传。
+- 过程踩坑：① Git Bash xargs 断言崩溃，分片下载改 python ThreadPoolExecutor(16)；② 工作区安全删除钩子（SAFE_DELETE_BULK_CONFIRM_REQUIRED，阈值 50）系统级拦截 yt-dlp 并发模式的分片清理，连系统临时目录也拦，yt-dlp 并发下载在此环境不可用，纯 python 只下载不删除可行；③ 分片"失败"其实是小分片 <100KB 被校验阈值误杀，阈值降到 5KB 解决；④ 后台进程用 trailing & 会被 Bash 工具清理，必须用 run_in_background 托管；⑤ rm 在工作区被 safe-delete 钩子拦截，用 mv 隔离。
+- 用户最终自己下载了 MP4（1.28GB，9625s，1280×536 h264+aac），SFTP 上传 18 分钟（sshkit paramiko，1.2MB/s）。ffzy vod_id 43879 元数据是错的（标 CRISIS 日剧），用户确认内容是电影《空枪》（TMDB #1567937，英文名 V，2026，rating 6.9）。
+- 入库流程（可复用）：mv 到 media/<slug>.mp4 → CLI php INSERT videos（slug=kongqiang, src_mp4, tmdb_id/type 预写）→ nova_tmdb_apply_video → 写 data/queue/<id>.job 触发 nova-worker（ffmpeg copy 切片 970 段仅 35s）→ UPDATE status=published。
+- 坑：process.php 转码完成会自动刮削+抓帧，抓帧覆盖 TMDB 海报、自动刮削会清掉 9 语言 title_i18n——**转码后要重新跑一次 nova_tmdb_apply_video**。
+- 《空枪》是 2026 新片，TMDB 数据不全：title_i18n 只有 zh（其他语言翻译缺失）、overview 4 语言、genres 空。TMDB 数据完善后重跑 apply 即可补全。
+
+### 2026-11-18 修播放页 PHP 警告 + 后台转码进度增强
+- 用户报 `Warning: Undefined array key "duration" in templates/watch.php on line 54`：`nova_episode_payload()` 返回的时长键是 `dur`/`minutes`（lib/library.php:62-63），模板误写成 `duration`。改为 `!empty($first['minutes'])` + `(float)($first['dur'] ?? 0)`。**新增 payload 字段时务必对照 library.php 的键名**。
+- 后台转码进度此前已有（总览「转码队列」3s 轮询 + 视频列表「正在转 HLS N%」），但两个缺陷：① 视频列表的 percent 读 DB `progress` 列，该列只在 `?a=job` 被调用时同步，平时是 0；② 列表不自动刷新。修法：`videos` 接口对 `status IN (processing,queued)` 的行实时调 `nova_job_progress()` 取 `.prog` 文件百分比并回写 DB；admin.js 加 `scheduleVideoPoll()`（列表内有在转任务且面板可见时 3s 重载）。
+- 新增 `queued` 状态展示：i18n 加 `admin.queued`（排队中/Queued，改 tools/make_i18n.py 后重生成，其他 7 语言走 ADMIN_EN 兜底）、`.badge.queued` 紫色样式、「处理中」筛选改为同时匹配 processing+queued。
+- 视频行加内联进度条 `.vrow-prog`（4px 渐变条，与队列同色）；processing/queued 时不显示「编辑」和精选星标，避免转码中改元数据。
+- 验证方法（可复用）：CLI 插一条 `status=processing, duration=100` 的临时视频 + 写 `data/jobs/<id>.prog`（`out_time_ms=25000000` 即 25%）→ curl 登录 `?a=login` 存 cookie → `?a=videos&status=processing` 应返回 25% → `node _admin_test.js zh-CN` 看渲染与截图 → 删记录和 prog 文件。
+- 全站 7 个路由（/、/info/v、/watch/v、/info/s、/watch/s、/admin、/guide）扫描 Warning/Notice/Deprecated 均为 0。NOVA_ASSET_VER → 20261118-17。

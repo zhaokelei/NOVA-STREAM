@@ -172,7 +172,10 @@ switch ($action) {
             $like = '%' . $q . '%';
             array_push($args, $like, $like, $like);
         }
-        if (in_array($status, ['published', 'draft', 'processing', 'failed'], true)) {
+        if ($status === 'processing') {
+            // "Processing" filter also covers rows still waiting in the queue.
+            $where[] = "v.status IN ('processing', 'queued')";
+        } elseif (in_array($status, ['published', 'draft', 'failed'], true)) {
             $where[] = 'v.status = ?';
             $args[]  = $status;
         }
@@ -202,9 +205,25 @@ switch ($action) {
               LIMIT ' . $per . ' OFFSET ' . $offset
         );
         $stmt->execute($args);
+        $rows = $stmt->fetchAll();
+
+        // Live transcode progress: the DB column is only a mirror, so pull the
+        // real percentage from the worker's .prog file for in-flight rows.
+        foreach ($rows as &$r) {
+            if (!in_array($r['status'], ['processing', 'queued'], true)) { continue; }
+            $p = nova_job_progress((int) $r['id']);
+            if (($p['state'] ?? '') !== 'running' && ($p['state'] ?? '') !== 'queued') { continue; }
+            $pct = (int) ($p['percent'] ?? 0);
+            if ($pct !== (int) $r['progress']) {
+                nova_db()->prepare('UPDATE videos SET progress = ? WHERE id = ?')
+                    ->execute([$pct, (int) $r['id']]);
+                $r['progress'] = $pct;
+            }
+        }
+        unset($r);
 
         nova_json([
-            'videos' => array_map('nova_admin_video', $stmt->fetchAll()),
+            'videos' => array_map('nova_admin_video', $rows),
             'total'  => $total,
             'page'   => $page,
             'pages'  => max(1, (int) ceil($total / $per)),
