@@ -201,3 +201,9 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 侧栏「收藏/历史/设置」改 hash 路由：桌面侧栏按 `data-nav-key` 改写，移动抽屉那套按 `href="/v2/..."` 兜底改写，两套都在点击时 capture 拦掉默认跳转。
 - hero 轮播接上 embla：`hero.slice(0,5)` 全渲染成 slides，`EmblaCarousel` 就绪就 loop + 6s autoplay，`select` 时切 copy 层 `opacity-100/0` 与内部 `translate-y`；embla 没加载到就退化成静态首帧（不影响首屏）。
 - 验证（线上）：首页 2 张 hero 循环、详情收藏点击后 `aria-pressed=true` 且库为 `["series:spartacus"]`、收藏空态/历史 27%·1 小时前/设置三态（点深色后 `html.dark` 生效，语言 select 为 zh）；`wbaudit` 六档视口 × 详情/收藏/历史/设置 全部 `bad=0`。
+
+### 2026-11-18 修灰度版侧栏仍跳 /v2
+- 现象：在 `/gray/` 里点侧栏「首页」「搜索中心」会整页跳到 `/v2`。
+- 原因：上一轮只把收藏/历史/设置三个入口改成 hash，`home → /v2`、`search → /v2/search` 没在映射表里；另外顶栏与抽屉的站名 logo 也指向 `/v2`。
+- 修法：`gray.js` 的 `hookNav()` 改成三层判定 —— `data-nav-key` 优先（home/search/favs/hist/settings 五项全映射），其次按 `href` 查表兜底（抽屉里是同一批 href 的克隆，没有 data-nav-key），并且**用文案排除「返回旧版 / Classic view」**（它的 href 是 `/`，属于有意跳转，不能改）。改写 href 之外再加一个捕获阶段的点击委托，即使 `v2.js` 重建导航节点也不会漏。
+- 验证：`home=#/`、`search=#/search`、品牌 logo=`#/`，点击后 `location.hash` 正确变化且无整页跳转；「返回旧版」仍指向 `/`（旧站首页）。
