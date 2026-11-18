@@ -207,3 +207,16 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
 - 原因：上一轮只把收藏/历史/设置三个入口改成 hash，`home → /v2`、`search → /v2/search` 没在映射表里；另外顶栏与抽屉的站名 logo 也指向 `/v2`。
 - 修法：`gray.js` 的 `hookNav()` 改成三层判定 —— `data-nav-key` 优先（home/search/favs/hist/settings 五项全映射），其次按 `href` 查表兜底（抽屉里是同一批 href 的克隆，没有 data-nav-key），并且**用文案排除「返回旧版 / Classic view」**（它的 href 是 `/`，属于有意跳转，不能改）。改写 href 之外再加一个捕获阶段的点击委托，即使 `v2.js` 重建导航节点也不会漏。
 - 验证：`home=#/`、`search=#/search`、品牌 logo=`#/`，点击后 `location.hash` 正确变化且无整页跳转；「返回旧版」仍指向 `/`（旧站首页）。
+
+### 2026-11-19 Go 版后端（前后端分离 · 分层 + Redis 队列 + embed 前端）
+- 目标：把 PHP 后端换成 Go，前端（v2 外观的静态 SPA）一行不改，接口契约与 Laravel 灰度版完全一致。
+- 代码位置：`server_deploy/gray/goapi/`（模块 `github.com/zhaokelei/nova-stream/goapi`），编译产物 `bin/nova-goapi-linux`（15MB 单文件，前端已 embed）。
+- 分层：`cmd/api`（入口/装配/优雅关停）→ `internal/app`（唯一知道有哪些模块的地方）→ `internal/module/{video,user,site,upload,transcode}`（每个模块 handler.go / service.go / repository.go / model.go / routes.go 五件套）→ `internal/platform/{httpx,database,queue,asset}`（统一响应、GORM、Redis、媒体路径）→ `internal/web`（go:embed 前端）。
+- 关键选型：GORM + **glebarez/sqlite（纯 Go，免 CGO）**，所以 Windows 上就能 `CGO_ENABLED=0 GOOS=linux go build` 出单文件；JWT 用 golang-jwt/v5，密码直接校验 PHP 写入的 bcrypt（`$2y$`），**后台账号沿用 admins 表，不建新用户体系**。
+- 端点（`/go/api/*`，与 ` /lg/api/*` 同构）：`health / meta / home / list / search / info/{series|video}/{slug} / watch/...`；后台 `auth/login`、`auth/me`、`admin/videos`（列表）、`admin/videos/:id/publish`、`admin/settings`（读脱敏/写白名单）、`upload/init|chunk|complete|progress`。
+- 转码：`upload/complete` 合并分片 → 建 draft 行 → `RPUSH nova:transcode:jobs`；`transcode.Worker` 按 `GOAPI_WORKERS` 起 goroutine 池 `BRPOP` 消费，`ffmpeg -c copy` 切片 + 25% 处抽帧 + 派生 1280×720 wide + ffprobe 回填，进度写 `nova:transcode:<id>` 供轮询。Redis 不可用时**自动降级内存队列**（重启丢任务，灰度够用）。
+- 前端接入：`gray.js` 的接口地址改成按部署形态探测（当前路径首段 `/go` → `/go/api`，其次 `/lg/api`、`/api`），单二进制挂在 `/go/` 下也能自己找到接口；embed 里的 `index.html` 资源引用全部改成相对路径，避免指到 nginx 根上的旧站文件。
+- 部署：`python deploy_go.py`（交叉编译 + SFTP + bootstrap），`/usr/local/bin/nova-goapi` + `nova-goapi.service`（127.0.0.1:8082，用户 www），nginx `/go/` 反代，两个 vhost 同步。**二进制用 `.new` + `mv` 原子替换**，直接覆盖运行中的文件会 ETXTBSY。
+- Redis：apt 的 `redis-server.service` 在这台机器上起不来（`libjemalloc.so.2: failed to map segment`，systemd 沙箱所致），改写 `redis-nova.service`（`ExecStart=/usr/bin/redis-server --port 6379 --bind 127.0.0.1 --dir /var/lib/nova-redis --save "" --maxmemory 128mb`）后正常；内存 128MB 上限，只做任务队列。
+- 验证：`/go/api/health` 200；home/list/search/info/watch 与 Laravel 版字段一致（13 集 / 14 演员 / 字幕 en+zh / hls 路径）；登录拿到 JWT，`admin/*` 无 token 返回 401；端到端上传 39KB 测试片 → 2 分片 → 合并 → worker 0.5s 出 `hls/gotest/index.m3u8` → `watch` 返回新片（测完已删库与产物）；`https://tv.5t.pw/go/` 页面 `health + home?lang=zh` 命中、播放页 `readyState=4`、55:47、13 集。
+- 尚未平替（PHP 版还有、Go 版没有）：TMDB 搜索与套用、i18n 翻译编辑、系列/分集的新增与编辑表单、字幕上传、剧集排序拖拽、后台页面 UI（目前只有接口）。灰度前端目前只用到只读接口，所以不影响现有页面。
