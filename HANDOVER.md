@@ -255,3 +255,10 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
   2. 后台侧栏用 `$$('#side a')` 统一 `preventDefault`，把「返回前台」也拦住了 —— 只对 `a[data-view]` 生效。
   3. 历史记录重复：`NOVA.remember` 只按完整 URL 去重，同一集换个查询参数就多一条。改成按「内容键」（s/v + slug + 集号，集号归一为数字）去重，`readRecent()` 读的时候顺手清理脏数据。
 - **切换动画**：v2 靠 View Transitions 做「淡入 + 上移 8px + 4px 模糊」（0.3s cubic-bezier(.25,.46,.45,.94)）。灰度版是 hash 路由不会触发自动过渡，所以在 `gray.css` 里复刻同一组 keyframes（`nova-view-in`），由 MutationObserver 在视图重绘后挂到首个子节点（容器 class 会被各视图覆盖，内联 animation 不会），并保留 `prefers-reduced-motion` 跳过。
+
+### 2026-11-19 Go 后台补齐监控面板 + Go 前端转为正式版
+- **手机端 tab 被拉成竖条的真正原因是 grid**：`#app` 只写了 `grid-template-columns`，两行都是 `auto`，而容器有 `min-height:100vh`，浏览器把多余高度摊给了 auto 行 —— 于是 `#side` 变成两百多像素高，选中的 tab（`a.on` 有边框）看起来像一根竖线。修法是移动端显式 `grid-template-rows: auto minmax(0,1fr) + align-content:start`，并给 `#side a` 加 `white-space:nowrap`（「设置」在窄屏会被挤成竖排）。实测 390px 下 `#side` 从 220px 回到 51px。
+- **服务器监控补齐**（新 `internal/module/admin/metrics.go`）：网络收发速率（`/proc/net/dev` 两次采样差分，跳过 lo）、活动/总进程、CPU 型号、内存明细（free/buffers/cached/swap）、每核心使用率（间隔 200ms 两次 `/proc/stat`）、挂载点（statfs）。`/admin/server` 加了 `net_rx/net_tx`；新增 `/admin/server/detail`（弹层）与 `/admin/stats/uploads?days=14`（柱状图，缺数据的日期补 0 保证柱子连续）。
+- **总览改成 PHP 后台的样子**：四个圆环（CPU / 内存 / 磁盘 / 负载，`stroke-dashoffset` 过渡）+ CPU/内存折线（每 3 秒采样、60 点窗口）+ 网络速率双线 + 近 14 天上传量柱状图 + 最近上传 + 播放最多，全部手写 SVG，没有图表库。点圆环或「查看详情 →」打开详情弹层。**首次渲染先铺 12 个当前值**，否则第一屏图是空白（只有 1 个点画不出线，看起来像坏了）。
+- **Go 前端转正式版**：nginx 加 `location = /` 反代到 8082，`tv.5t.pw/` 现在直接是 Go 前端（hash 路由，不需要额外 path）；`/go/` 仍保留可直接访问。接口前缀改由服务端注入 `window.__NOVA_API="/go/api"`，前端优先读它，不再靠路径猜。顶栏、抽屉、设置页里所有「返回旧版」入口全部移除（HTML 里删掉 + `stripOldVersionLinks()` 兜底清理）。
+- **已知差异（PHP 有、Go 暂未迁）**：站点主题色 `site_accent`、自定义品牌图标上传 `site_icon` —— 这两项依赖 PHP 模板渲染，Go 是静态 SPA，要做得先加公开配置接口。目前仍可在 PHP 后台 `/admin` 改，两个版本共用同一张 `settings` 表。
