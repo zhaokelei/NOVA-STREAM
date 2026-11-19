@@ -4,3 +4,4 @@ data/
 *.db-shm
 *.log
 .deploy_manifest.json
+HANDOVER-SECRET.md
