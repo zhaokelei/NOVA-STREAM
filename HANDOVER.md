@@ -391,3 +391,14 @@ NOVA STREAM（tv.5t.pw）：自托管影视站。用户上传 MP4 → 队列转�
   2. `inst.on("resize", ...)` 在尺寸变化时主动重设；
   3. `check()` 每次也做一次自愈判断（`position !== "fixed"` 就补）。
 - 实测：吸顶后故意把 `style` 改成 `position:relative;height:188px` 模拟 ArtPlayer 覆盖，700ms 内自动恢复成 `fixed` + `top:8`。
+
+### 2026-11-19 对齐参考站 OuonnkiTV（逐项对比）
+- 参考源码已拉到 `../ref_ouonnki`，`pnpm install` + `pnpm dev` 跑通（http://localhost:3000）。
+- 注意：**`server_deploy/gray/` 不在 git 仓库内**（仓库根是 `server_deploy/web`），所以前端改动只随 rsync 部署、没有版本记录，差异清单记在 `COMPARE-ouonnki.md`。
+- 本轮已补两项：
+  1. 路由切换过渡（对齐 `AnimatedOutlet` + `pageVariants`：opacity 0→1 / y 8→0 / blur 4→0 / 300ms `cubic-bezier(.25,.46,.45,.94)`），挂在 `#gray-view.v2-page-in`；
+  2. 回到顶部按钮（对齐 `BackToTopButton`，>400px 淡入 + 上移 8px，ChevronUp，平滑滚顶）。
+- 另外修掉两个真问题：
+  - 移动端抽屉（`#v2-drawer` 靠 `.is-open` 控制 display）点菜单项跳转后不收起，遮挡目标页面 → 现在 `closeNavOverlays()` 在点击与 `route()` 里都调用；
+  - `t(key, '兜底')` 的第二个参数被当成插值对象，导致新加的键渲染成 `v2.basicInfo` 这种原始 key → 已让字符串参数走兜底。
+- 详情页补「基础信息」区块（发布日期/评分/类型/画质/形式/集数），字段只取接口已有值，缺的（首播/评分人数/热度/原始语言/原产国家/季数/制作中/下一待播）需后端补 TMDB 字段。
