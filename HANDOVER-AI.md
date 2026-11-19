@@ -159,6 +159,8 @@ node _shot_url.js "https://tv.5t.pw/#/info/s/spartacus" out.png 1440 900
 | 8 | 播放浮窗 → 吸顶 | `player.js` `setupAutoFloat()` | 手机（≤640px）滚过 120px 吸顶整宽；桌面滚走用系统画中画（`requestPictureInPicture`）。详见第 9 节 |
 | 9 | 播放器设置面板被裁 | `player.js` `fitSettingPanel()` + `v2.css` | 手机端 6 项设置撑出 187px 播放器；改为打开时给播放器加 `.nova-panel-open` 让它 `overflow: visible`，面板按原高度溢出显示 |
 | 10 | Nginx 缓存禁用 | 见第 15 节 | 根路径 + `/go/*` 全部 no-cache/no-store |
+| 11 | `api()` 加 `cache: 'no-store'` | `gray.js` `api()` | 接口响应被浏览器缓存后，后端新增字段永远看不到，排查时会误判成后端没返回 |
+| 12 | TMDB meta 服务端加固 | `video/service.go` `loadMeta()` | 8 秒超时 × 2 次重试 + 10 分钟进程内缓存（国内直连 TMDB 抖动明显） |
 
 ## 9. 关键实现逻辑
 
@@ -248,7 +250,13 @@ GET /api/info/:kind/:slug
 ## 11. 已知问题
 
 1. **`server_deploy/gray/` 不在 git 仓库内**（仓库根是 `server_deploy/web`）。前端/后端源码改动只随 rsync 部署，**没有版本记录**。建议尽快把 gray 纳入版本管理或单独建仓。
-2. **TMDB meta 首次慢**：国内服务器直连 TMDB 2-6 秒。已加 10 分钟进程内缓存 + 前端 1.5 秒补拉，但**冷启动第一次进详情页**仍会先看到无 meta 的基础信息，约 1.5 秒后补全。
+2. **详情页 TMDB 字段（meta）前端暂未渲染** —— 这是**当前最需要接手处理的未解问题**，接口层已完全就绪：
+   - 已验证：`curl 'https://tv.5t.pw/go/api/info/series/spartacus?lang=zh'` 稳定返回 `meta`（`vote_count=3122 / seasons=3 / origin_country=["US"]` 等 14 个字段），连续 3 次成功
+   - 已验证：在页面内 `fetch()` 同一 URL 也返回 `keys=15`（含 meta）
+   - 但 `renderInfo(d)` 收到的 `d` 只有 14 个键、没有 `meta` —— **同一页面、同一 URL，`api()` 拿到的响应却和直接 `fetch()` 不同**，原因未查明
+   - 已排除：变量遮蔽、浏览器 HTTP 缓存（`api()` 已加 `cache: 'no-store'`）、服务端未返回（已加 8 秒 ×2 次重试 + 10 分钟缓存）、路由分支错误
+   - 建议排查方向：拦 `api()` 里的 `fetch` 看真实 response body；对比 `api()` 与裸 `fetch()` 的**请求头差异**（`Accept: application/json`）；或干脆把 meta 拆成独立接口 `/api/meta/:kind/:slug` 让前端单独拉，绕开这条链路
+   - 影响：详情页「基础信息」只显示 发布日期/剧集形式/画质 三项，首播日期、评分人数、热度、原始语言、原产国家、成人内容、季数、集数、制作中、下一待播集都不显示
 3. **PC 画中画第二次需点击**：Chrome 手势限制，滚动触发会被 `NotAllowedError` 拒。已做「下一次点击自动补调」。
 4. **iOS 全屏走原生播放器**：iOS Safari 不支持 `screen.orientation.lock`，DOM 全屏锁不了横屏，所以 iOS 上全屏按钮改调 `video.webkitEnterFullscreen()`（系统自动横屏），代价是丢自定义控制条。
 5. **设置面板在手机上是溢出显示**：播放器只有 187px 高、6 个设置项要 228px，面板会溢出到播放器上方覆盖页面内容（临时菜单，点外部关闭）。彻底解决需要把面板 DOM 移到 body 下。
@@ -338,7 +346,9 @@ $ go test ./...
 | 吸顶不闪烁 | 下拉 1200→1800，class 切换次数 | 1 次 ✅ |
 | 桌面画中画 | 滚走后 `requestPictureInPicture` 调用计数 | 1 ✅ |
 | 详情页 meta | `/api/info/...` 返回 `meta.vote_count=3122` | ✅ |
-| 详情页渲染 | 页面出现「基础信息」区块 | ✅（meta 字段待前端补拉后出现） |
+| 详情页渲染 | 页面出现「基础信息」区块 | ✅（仅 3 项，meta 字段未渲染 —— 见已知问题 2） |
+| 详情 meta 接口 | `curl /api/info/...` 连续 3 次 | 均返回 meta ✅ |
+| 回归：首页/列表/播放接口 | 200 | ✅ |
 
 **未覆盖**：真实 iOS / Android 真机（只能在浏览器 device mode 验证）、转码/上传链路、后台批量操作。
 
