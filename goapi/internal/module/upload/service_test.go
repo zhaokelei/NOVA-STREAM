@@ -3,6 +3,7 @@ package upload
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,13 +47,29 @@ func TestUniqueSlug(t *testing.T) {
 func TestSlugify(t *testing.T) {
 	cases := map[string]string{
 		"Final Destination Bloodlines.mp4": "final-destination-bloodlines",
-		"死神来了6.mp4":                       "6", // 非 ASCII 被丢掉，只剩数字
-		"":                                 "video",
-		"---.mp4":                          "video",
+		"Hello World.MP4":                  "hello-world",
 	}
 	for in, want := range cases {
 		if got := slugify(in); got != want {
 			t.Errorf("slugify(%q) = %q，期望 %q", in, got, want)
 		}
+	}
+
+	/* 中文名会被丢光，只剩数字 —— 早先「死神来了6.mp4」→ "6"，
+	 * 生成纯数字 URL。现在应退化成 video-<时间戳>。 */
+	for _, in := range []string{"死神来了6.mp4", "空枪.mp4", "", "---.mp4", "12345.mp4"} {
+		got := slugify(in)
+		if got == "video" || got == "6" || got == "12345" {
+			t.Errorf("slugify(%q) = %q，仍然是退化结果", in, got)
+		}
+		if !strings.HasPrefix(got, "video-") {
+			t.Errorf("slugify(%q) = %q，期望 video- 前缀", in, got)
+		}
+	}
+
+	// 两次调用必须不同（纳秒时间戳）
+	a, b := slugify("中文.mp4"), slugify("中文.mp4")
+	if a == b {
+		t.Errorf("连续两次生成了相同 slug: %q", a)
 	}
 }

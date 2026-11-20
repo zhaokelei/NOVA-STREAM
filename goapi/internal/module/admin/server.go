@@ -26,7 +26,13 @@ type ServerInfo struct {
 }
 
 // readServer 用 /proc 与 Statfs 采一次样；CPU 百分比用两次采样求差。
-func readServer(root string) ServerInfo {
+/* readServer 采集基础指标。
+ *
+ * withSampling=false 时跳过 CPU / 网络速率这两项。
+ * 它们都是「用上一次采样做差分」的全局状态：detail 页自己会再采一次，
+ * 如果这里也采，全局 netLast 会被更新两次，导致两次调用间隔越近数值越不准，
+ * 而且每次各带一段 sleep。详情页因此传 false。 */
+func readServer(root string, withSampling bool) ServerInfo {
 	var s ServerInfo
 	s.Cores = runtimeCores()
 
@@ -65,8 +71,10 @@ func readServer(root string) ServerInfo {
 		s.DiskFree = int64(free)
 		s.DiskUsed = int64(total - free)
 	}
-	s.CPUPercent = cpuPercent()
-	s.NetRx, s.NetTx = netRate()
+	if withSampling {
+		s.CPUPercent = cpuPercent()
+		s.NetRx, s.NetTx = netRate()
+	}
 	s.GoRSS = goRSS()
 	return s
 }

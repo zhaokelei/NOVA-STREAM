@@ -13,6 +13,8 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/zhaokelei/nova-stream/goapi/internal/platform/httpx"
 )
 
 //go:embed all:dist
@@ -72,6 +74,23 @@ func serveFile(c *gin.Context, assets fs.FS, name string) {
 
 	setCacheHeaders(c, name)
 
+	/* index.html 下发前注入版本号。
+	 *
+	 * 早先前端 gray.js 里硬编码了一份 '2026.11.19-go'，和 httpx.Version 是
+	 * 两个必须手工保持一致的字符串 —— 改一处忘另一处，设置页显示的版本
+	 * 就和接口响应里的不一致，排查时误导人。
+	 * 现在只保留 httpx.Version 一个来源，这里把它注入到页面里。 */
+	if name == "index.html" {
+		data, err := io.ReadAll(f)
+		if err != nil {
+			c.Status(http.StatusInternalServerError)
+			return
+		}
+		data = injectVersion(data)
+		http.ServeContent(c.Writer, c.Request, name, stat.ModTime(), bytes.NewReader(data))
+		return
+	}
+
 	// embed 里的文件天然实现 io.ReadSeeker；兜底也支持只能顺序读的实现
 	if rs, ok := f.(io.ReadSeeker); ok {
 		http.ServeContent(c.Writer, c.Request, name, stat.ModTime(), rs)
@@ -83,6 +102,36 @@ func serveFile(c *gin.Context, assets fs.FS, name string) {
 		return
 	}
 	http.ServeContent(c.Writer, c.Request, name, stat.ModTime(), bytes.NewReader(data))
+}
+
+// injectVersion 把 httpx.Version 塞进 <head>，供前端读取。
+// 注入点是 index.html 里已有的 window.__NOVA_ASSET 那一行，避免额外解析 HTML。
+func injectVersion(html []byte) []byte {
+	tag := []byte(`<script>window.__NOVA_VERSION="` + httpx.Version + `";</script>`)
+	marker := []byte(`window.__NOVA_ASSET=`)
+	i := bytes.Index(html, marker)
+	if i < 0 {
+		// 找不到锚点就插在 </head> 前，保证仍然生效
+		if j := bytes.Index(html, []byte("</head>")); j >= 0 {
+			out := make([]byte, 0, len(html)+len(tag))
+			out = append(out, html[:j]...)
+			out = append(out, tag...)
+			out = append(out, html[j:]...)
+			return out
+		}
+		return html
+	}
+	// 找到该 <script> 的结束标签，插在它后面
+	end := bytes.Index(html[i:], []byte("</script>"))
+	if end < 0 {
+		return html
+	}
+	at := i + end + len("</script>")
+	out := make([]byte, 0, len(html)+len(tag))
+	out = append(out, html[:at]...)
+	out = append(out, tag...)
+	out = append(out, html[at:]...)
+	return out
 }
 
 /* 缓存策略

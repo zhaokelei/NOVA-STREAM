@@ -72,7 +72,15 @@
 
   function api(path, params) {
     var url = API + path;
-    var qs = new URLSearchParams(params || {});
+    var qs = new URLSearchParams();
+    /* 逐个塞参数并跳过 null/undefined。
+     * 早先是 new URLSearchParams(params || {}) —— 遇到 undefined 会产出
+     * 字面量 "undefined"，后端拿到就当成真实值。 */
+    Object.keys(params || {}).forEach(function (k) {
+      var v = params[k];
+      if (v === undefined || v === null) { return; }
+      qs.set(k, v);
+    });
     qs.set('lang', LANG);
     url += (url.indexOf('?') >= 0 ? '&' : '?') + qs.toString();
     // cache: 'no-store' 必须加：接口响应一旦被浏览器缓存，
@@ -1075,7 +1083,14 @@
    * index.html 是从 v2 抓下来的中文快照，顶栏/侧栏文案是死文本。
    * 这里用字典替换关键节点；节点只处理一次，避免语言下拉重绘时反复替换。
    */
-  var VERSION = '2026.11.19-go';
+  /* 版本号只有一个来源：服务端在 index.html 里注入的 window.__NOVA_VERSION，
+   * 取自 httpx.Version（每个接口响应也会带同一个值）。
+   * 早先前端硬编码一份字符串，改后端忘了改前端就会两边不一致，
+   * 排查时非常误导。这里取不到就显示「—」，绝不自己编一个。 */
+  var VERSION = (function () {
+    var v = window.__NOVA_VERSION;
+    return (typeof v === 'string' && v) ? v : '—';
+  })();
   var ADMIN_HREF = (function () {
     var seg = location.pathname.split('/').filter(Boolean)[0] || '';
     return (seg ? '/' + seg : '') + '/admin/';

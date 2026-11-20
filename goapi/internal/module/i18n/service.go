@@ -80,8 +80,10 @@ func clean(in map[string]string) map[string]string {
 	return out
 }
 
+/* trim 只去掉半角空格与常见换行/制表符。
+ * 刻意不用 strings.TrimSpace：后者还会吞掉全角空格 U+3000、不换行空格 U+00A0
+ * 等 Unicode 空白，而 AI 返回的译文里偶尔保留全角空格是有意义的。 */
 func trim(s string) string {
-	out := make([]rune, 0, len(s))
 	start, end := 0, len(s)
 	for start < end && (s[start] == ' ' || s[start] == '\n' || s[start] == '\t' || s[start] == '\r') {
 		start++
@@ -89,7 +91,7 @@ func trim(s string) string {
 	for end > start && (s[end-1] == ' ' || s[end-1] == '\n' || s[end-1] == '\t' || s[end-1] == '\r') {
 		end--
 	}
-	return string(out) + s[start:end]
+	return s[start:end]
 }
 
 // Translator 从 settings 里取 AI 配置，构造翻译器（每次取，后台改完即时生效）。

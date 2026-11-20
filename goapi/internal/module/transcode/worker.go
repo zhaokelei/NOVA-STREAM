@@ -2,6 +2,7 @@ package transcode
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"path/filepath"
 	"time"
@@ -62,7 +63,22 @@ func (w *Worker) loop(ctx context.Context, idx int) {
 		}
 		job, err := w.q.Pop()
 		if err != nil {
-			continue // 空队列 / 瞬时错误，继续拉
+			/* 区分「队列空」和「真的出错了」。
+			 *
+			 * 早先这里是无条件 continue：Redis 挂掉时 Pop 立刻返回错误 →
+			 * continue → 再 Pop，worker 以最高速度空转，CPU 打满，而且
+			 * 一条日志都没有，运维完全看不出发生了什么。
+			 * 现在真实错误要打日志并退避，避免忙等。 */
+			if errors.Is(err, queue.ErrEmpty) {
+				continue
+			}
+			slog.Error("queue pop failed", "worker", idx, "err", err)
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(2 * time.Second):
+			}
+			continue
 		}
 		if err := w.handle(ctx, job); err != nil {
 			slog.Error("transcode failed", "video", job.VideoID, "slug", job.Slug, "err", err)
@@ -136,9 +152,4 @@ func (w *Worker) handle(ctx context.Context, job queue.Job) error {
 		"hls", hlsRel, "codec", info.Codec, "kbps", info.Kbps,
 		"sec", int(time.Since(start).Seconds()))
 	return nil
-}
-
-// Ctx 让外部能停掉正在跑的 ffmpeg。
-func (w *Worker) Ctx() context.Context {
-	return context.Background()
 }

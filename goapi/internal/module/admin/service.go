@@ -107,7 +107,7 @@ func (s *Service) Overview(ctx context.Context) (*Stats, error) {
 	}
 	st.TopViewed = top
 
-	st.Server = readServer(s.root)
+	st.Server = readServer(s.root, true)
 	return &st, nil
 }
 

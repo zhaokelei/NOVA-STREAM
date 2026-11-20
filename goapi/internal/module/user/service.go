@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"golang.org/x/crypto/bcrypt"
@@ -51,12 +52,22 @@ func (s *Service) Login(ctx context.Context, name, pass string) (*LoginResult, e
 	return &LoginResult{Token: token, User: a.Username, Exp: s.cfg.JWTExpireHour}, nil
 }
 
-// EnsureSeed 首次启动时如果没有账号，就用配置里的默认账号建一个，
+// EnsureSeed 首次启动时如果没有账号，就用配置里的账号建一个，
 // 保证全新部署也能进后台（已有账号则完全不动）。
+//
+// 如果 GOAPI_ADMIN_PASS 没配，这里直接报错而不是用空密码建号 ——
+// 空密码的管理员等于没有后台防护。已有账号的部署不受影响。
 func (s *Service) EnsureSeed(ctx context.Context) error {
 	n, err := s.repo.Count(ctx)
 	if err != nil || n > 0 {
 		return err
+	}
+	if strings.TrimSpace(s.cfg.AdminPass) == "" {
+		return fmt.Errorf("数据库中还没有管理员账号，且未设置 GOAPI_ADMIN_PASS 环境变量；" +
+			"请设置一个强密码后重启（不要使用默认值）")
+	}
+	if len(s.cfg.AdminPass) < 8 {
+		return fmt.Errorf("GOAPI_ADMIN_PASS 至少需要 8 位")
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(s.cfg.AdminPass), bcrypt.DefaultCost)
 	if err != nil {

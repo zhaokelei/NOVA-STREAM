@@ -22,20 +22,22 @@ var (
 )
 
 // ServerDetail 是「点击圆环看详情」弹层用的完整指标。
+//
+// 注意：不要在这里重复声明 net_rx / net_tx。ServerInfo 已内嵌且带同样的 tag，
+// Go 的 JSON 编码会让外层字段遮蔽内嵌字段 —— 早先重复声明导致内嵌那份永远是 0，
+// 而 readServer 里那次 netRate() 调用纯属浪费还污染了全局采样状态。
 type ServerDetail struct {
 	ServerInfo
-	NetRx      float64  `json:"net_rx"`  // bytes/s
-	NetTx      float64  `json:"net_tx"`  // bytes/s
-	ProcsRun   int      `json:"procs_run"`
-	ProcsTotal int      `json:"procs_total"`
-	CPUModel   string   `json:"cpu_model"`
-	MemFree    int64    `json:"mem_free"`
-	MemCached  int64    `json:"mem_cached"`
-	MemBuffers int64    `json:"mem_buffers"`
-	SwapTotal  int64    `json:"swap_total"`
-	SwapFree   int64    `json:"swap_free"`
+	ProcsRun   int       `json:"procs_run"`
+	ProcsTotal int       `json:"procs_total"`
+	CPUModel   string    `json:"cpu_model"`
+	MemFree    int64     `json:"mem_free"`
+	MemCached  int64     `json:"mem_cached"`
+	MemBuffers int64     `json:"mem_buffers"`
+	SwapTotal  int64     `json:"swap_total"`
+	SwapFree   int64     `json:"swap_free"`
 	PerCore    []float64 `json:"per_core"`
-	Mounts     []Mount  `json:"mounts"`
+	Mounts     []Mount   `json:"mounts"`
 }
 
 // Mount 是一个挂载点。
@@ -203,9 +205,14 @@ func perCorePercent() []float64 {
 }
 
 // readDetail 组装详情弹层需要的全部指标。
+//
+// 基础字段用 withSampling=false 取（不碰 CPU/网络的全局采样状态），
+// 再由本函数自己采一次 —— 这样 netRate 的差分基准始终是「上一次详情请求」。
 func readDetail(root string) ServerDetail {
-	base := readServer(root)
+	base := readServer(root, false)
 	rx, tx := netRate()
+	base.CPUPercent = cpuPercent()
+	base.NetRx, base.NetTx = rx, tx
 	run, total := readProcs()
 	free, cached, buffers, swapTotal, swapFree := readMemDetail()
 
@@ -226,9 +233,7 @@ func readDetail(root string) ServerDetail {
 	}
 
 	return ServerDetail{
-		ServerInfo: base,
-		NetRx:      rx,
-		NetTx:      tx,
+		ServerInfo: base, // 已含 CPUPercent / NetRx / NetTx
 		ProcsRun:   run,
 		ProcsTotal: total,
 		CPUModel:   readCPUModel(),

@@ -28,7 +28,7 @@ func (h *Handler) Stats(c *gin.Context) {
 
 // Server GET /api/admin/server —— 只要机器指标（总览页轮询用，比 stats 轻）
 func (h *Handler) Server(c *gin.Context) {
-	httpx.OK(c, readServer(h.svc.root), nil)
+	httpx.OK(c, readServer(h.svc.root, true), nil)
 }
 
 // ServerDetail GET /api/admin/server/detail —— 圆环点开后的完整指标

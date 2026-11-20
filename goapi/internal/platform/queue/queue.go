@@ -7,8 +7,8 @@ package queue
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -83,7 +83,9 @@ func (q *Queue) Pop() (Job, error) {
 	}
 	res, err := q.rdb.BRPop(context.Background(), 5*time.Second, q.key).Result()
 	if err != nil {
-		if strings.Contains(err.Error(), "redis: nil") {
+		// 必须用 errors.Is 判断：早先是 strings.Contains(err.Error(), "redis: nil")，
+		// 客户端一改文案就失效，空队列会被当成真实错误。
+		if errors.Is(err, redis.Nil) {
 			return j, ErrEmpty
 		}
 		return j, err

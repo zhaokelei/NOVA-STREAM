@@ -52,6 +52,10 @@ func (s *Service) chunkDir(id string) string {
 }
 
 // slugify 只保留字母数字与短横线，避免拼出奇怪的文件名。
+//
+// 中文/日文等非 ASCII 文件名会被整个丢掉：早先「死神来了6.mp4」只剩下 "6"，
+// 生成一个纯数字的 URL。纯数字 slug 既难看，也容易和年份/集数混淆。
+// 现在只要结果里没有任何字母（全是数字或空），就退化成 "video-<纳秒36进制>"。
 func slugify(raw string) string {
 	base := strings.ToLower(strings.TrimSuffix(raw, filepath.Ext(raw)))
 	var b strings.Builder
@@ -64,13 +68,25 @@ func slugify(raw string) string {
 		}
 	}
 	out := strings.Trim(b.String(), "-")
-	if out == "" {
-		out = "video"
-	}
 	if len(out) > 60 {
 		out = out[:60]
 	}
+	// 没有任何字母 = 中文名被丢光了（只剩数字）或整个为空，用随机串兜底。
+	// 不能只用纳秒时间戳：Windows 时钟精度约 15ms，同一时刻并发上传会撞。
+	if !strings.ContainsFunc(out, func(r rune) bool { return r >= 'a' && r <= 'z' }) {
+		out = "video-" + randomSuffix()
+	}
 	return out
+}
+
+// randomSuffix 返回 8 字符随机十六进制串，用于无字母文件名。
+func randomSuffix() string {
+	var b [4]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		// 退化到时间戳（几乎不会发生）
+		return strconv.FormatInt(time.Now().UnixNano(), 36)
+	}
+	return hex.EncodeToString(b[:])
 }
 
 // Init 建会话目录并写 meta.json。
@@ -154,8 +170,9 @@ func (s *Service) SaveChunk(id string, index int, r io.Reader, size int64) error
 
 // uniqueSlug 返回一个在 media/ 下不冲突的 slug。
 //
-// 首选原 slug；已被占用时追加 "-<纳秒36进制>"，理论上单次即可避开冲突，
-// 仍留一层递增兜底。早先用「分钟级」时间戳，同一分钟内传两个同名文件必撞。
+// 首选原 slug；已被占用时追加随机后缀，仍留一层递增兜底。
+// 早先用「分钟级」时间戳，同一分钟内传两个同名文件必撞；后来改纳秒，
+// 但 Windows 时钟精度约 15ms，并发上传仍会撞 —— 所以用随机串。
 func (s *Service) uniqueSlug(base string) string {
 	dir := filepath.Join(s.cfg.MediaRoot, "media")
 	free := func(slug string) bool {
@@ -166,19 +183,15 @@ func (s *Service) uniqueSlug(base string) string {
 		return base
 	}
 	for i := 0; i < 8; i++ {
-		suffix := strconv.FormatInt(time.Now().UnixNano(), 36)
+		cand := base + "-" + randomSuffix()
 		if i > 0 {
-			suffix += strconv.Itoa(i)
+			cand += strconv.Itoa(i)
 		}
-		cand := base + "-" + suffix
 		if free(cand) {
 			return cand
 		}
 	}
-	// 极端情况：加随机串，不再纠结可读性
-	var b [4]byte
-	_, _ = rand.Read(b[:])
-	return base + "-" + hex.EncodeToString(b[:])
+	return base + "-" + randomSuffix() + randomSuffix()
 }
 
 // Complete 合并分片 → media/<slug>.mp4，建 draft 记录，投递转码任务。
