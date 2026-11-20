@@ -8,7 +8,17 @@
   if (!cfg || !cfg.episodes || !cfg.episodes.length) { return; }
 
   var t = window.nv.t;
-  var BASE = window.nv.base || "";
+  /* BASE 是资源前缀。优先用服务端注入的 __NOVA_ASSET（当前是 "/go"）。
+   *
+   * 早先只用 window.nv.base，而注入的 NOVA.base 是空串 → 拼出
+   * "/assets/artplayer-5.4.0.min.js"，那是 PHP 站点的目录。PHP 下线后
+   * 该路径 404，播放器直接起不来（页面其它部分都正常，很容易漏掉）。
+   * 现在先取 __NOVA_ASSET，再退回 nv.base，最后才是空串。 */
+  var BASE = (function () {
+    var a = window.__NOVA_ASSET;
+    if (typeof a === "string" && a) { return a.replace(/\/$/, ""); }
+    return window.nv.base || "";
+  })();
   var EPS = cfg.episodes;
   var IS_SERIES = cfg.mode === "series";
   var SUB_NAMES = (window.NOVA && window.NOVA.subNames) || {};
