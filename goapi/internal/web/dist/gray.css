@@ -1,0 +1,76 @@
+/* 空的补丁层。
+ *
+ * 灰度分离版刻意不写任何视觉样式：页面的颜色、间距、卡片、播放器全部照旧由
+ * /assets/v2/base.css 和 /assets/v2.css 提供（v2.css 里的 .v2-watch、.v2-poster-ar、
+ * #resume-toast、.ep-card 等规则在静态页面里同样生效）。
+ *
+ * 只在确实需要覆盖时往这里加，并且务必注明原因 —— 改样式应该改 v2.css，不是这里。
+ */
+
+/* ------------------------------------------------ 视图切换动画（对齐 /v2）
+ *
+ * v2 是整页导航，靠 CSS 的 View Transitions（@view-transition { navigation: auto }）做
+ * 「淡入 + 上移 8px + 4px 模糊」。灰度版是 hash 路由，不会触发浏览器自动过渡，
+ * 所以这里用同一条曲线手写一份，挂在视图容器上。参数与 v2.css 的 v2-in / v2-out 一致：
+ * 进入 0.3s cubic-bezier(.25,.46,.45,.94)，位移 8px，模糊 4px。
+ */
+@keyframes nova-view-in {
+  from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+
+#gray-view.nova-enter {
+  animation: nova-view-in .3s cubic-bezier(.25, .46, .45, .94) both;
+}
+
+/* 与 v2 一样尊重「减少动态效果」 */
+@media (prefers-reduced-motion: reduce) {
+  #gray-view.nova-enter { animation: none; }
+}
+
+/* 卡片与行的 hover 过渡（v2 的卡片是 transition-colors + 轻微位移） */
+.v2-card, a[data-card] {
+  transition: background-color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+.v2-card:hover, a[data-card]:hover {
+  transform: translateY(-2px);
+}
+
+/* ---------------- 播放器「视频信息」面板的标题条与关闭按钮 ----------------
+ * 面板本身由 assets/player.js 生成（.vi-panel），原来只能再点一次菜单项关闭，
+ * 加一个明确的 ✕，避免用户找不到出口。 */
+.vi-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, .14);
+  font-weight: 600;
+  /* 滚动时把标题与 ✕ 钉在面板顶部 */
+  position: sticky;
+  top: -8px;
+  z-index: 2;
+  background: rgb(0 0 0 / .9);
+  padding-top: 8px;
+  margin-top: -8px;
+}
+.vi-x {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: .72;
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.vi-x:hover { opacity: 1; background: rgba(255, 255, 255, .14); }
+
+/* 手机上的信息面板：字号略小，✕ 加大点击热区 */
+@media (max-width: 640px) {
+  .vi-head { top: -6px; padding-top: 6px; margin-top: -6px; }
+  .vi-x { font-size: 16px; padding: 4px 8px; }
+}

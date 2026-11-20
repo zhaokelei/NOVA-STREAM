@@ -1,0 +1,954 @@
+/* =========================================================================
+   NOVA STREAM · /v2 灰度版
+   样式基线 = OuonnkiTV 线上 Tailwind 产物（assets/v2/base.css，原样引用）
+   本文件只补三类东西：
+     1) 它由 React 运行时提供、静态 HTML 需要显式给出的兜底（字体/高度）
+     2) 跨文档切页过渡（它用 AnimatePresence，我们是服务端路由）
+     3) 移动端抽屉侧栏、主题按钮等少量自有元素
+   任何视觉参数都从 base.css 的 CSS 变量取，不另造色值。
+   ========================================================================= */
+
+html, body { height: 100%; }
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+/* ------------------------------------------------------------- 暗色主题
+   base.css 用的是 shadcn 语义 token，模板里也只引语义类（bg-background /
+   text-muted-foreground / border-border ...），所以覆盖一遍变量即可整站变暗，
+   不需要改任何模板。hero 上的白字白按钮本来就压在图片上，暗色下同样成立。 */
+html.dark {
+  color-scheme: dark;
+  --background: oklch(14.5% 0 0);
+  --foreground: oklch(98.5% 0 0);
+  --card: oklch(20.5% 0 0);
+  --card-foreground: oklch(98.5% 0 0);
+  --popover: oklch(20.5% 0 0);
+  --popover-foreground: oklch(98.5% 0 0);
+  --primary: oklch(92.2% 0 0);
+  --primary-foreground: oklch(20.5% 0 0);
+  --secondary: oklch(26.9% 0 0);
+  --secondary-foreground: oklch(98.5% 0 0);
+  --muted: oklch(26.9% 0 0);
+  --muted-foreground: oklch(70.8% 0 0);
+  --accent: oklch(26.9% 0 0);
+  --accent-foreground: oklch(98.5% 0 0);
+  --destructive: oklch(70.4% .191 22.216);
+  --border: oklch(100% 0 0 / 12%);
+  --input: oklch(100% 0 0 / 15%);
+  --ring: oklch(55.6% 0 0);
+  --sidebar: oklch(20.5% 0 0);
+  --sidebar-foreground: oklch(98.5% 0 0);
+  --sidebar-primary: oklch(48.8% .243 264.376);
+  --sidebar-primary-foreground: oklch(98.5% 0 0);
+  --sidebar-accent: oklch(26.9% 0 0);
+  --sidebar-accent-foreground: oklch(98.5% 0 0);
+  --sidebar-border: oklch(100% 0 0 / 12%);
+  --sidebar-ring: oklch(55.6% 0 0);
+}
+
+/* icon 折叠态：文字被 size-8 + overflow-hidden 裁掉是原本行为，
+   这里再显式隐藏菜单文本，避免不同浏览器下露出半个字 */
+[data-collapsible='icon'] .v2-menu-label { display: none; }
+
+/* ---------------------------------------------------- 跨文档页面过渡动画
+   对应它 pageVariants：淡入 + 上移 8px + 4px 模糊，0.3s ease-out-quad
+   （退出态 0.2s ease-in-quad 在跨文档场景由浏览器接管，取近似） */
+@view-transition { navigation: auto; }
+
+::view-transition-old(root) {
+  animation: v2-out .2s cubic-bezier(.55, .055, .675, .19) both;
+}
+::view-transition-new(root) {
+  animation: v2-in .3s cubic-bezier(.25, .46, .45, .94) both;
+}
+@keyframes v2-in {
+  from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
+  to   { opacity: 1; transform: none; filter: blur(0); }
+}
+@keyframes v2-out {
+  from { opacity: 1; transform: none; filter: blur(0); }
+  to   { opacity: 0; transform: translateY(-8px); filter: blur(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+}
+
+/* ------------------------------------------------------- 移动端抽屉侧栏 */
+.v2-drawer {
+  position: fixed; inset: 0; z-index: 60; display: none;
+}
+.v2-drawer.is-open { display: block; }
+.v2-drawer-veil {
+  position: absolute; inset: 0; background: rgb(0 0 0 / .5);
+  animation: v2-veil .2s ease-out both;
+}
+.v2-drawer-panel {
+  position: absolute; inset-block: 0; left: 0; width: 16rem;
+  background: var(--sidebar); color: var(--sidebar-foreground);
+  border-right: 1px solid var(--sidebar-border);
+  padding: .5rem; display: flex; flex-direction: column; gap: .5rem;
+  animation: v2-slide .24s cubic-bezier(.25, .46, .45, .94) both;
+}
+@keyframes v2-veil { from { opacity: 0; } to { opacity: 1; } }
+@keyframes v2-slide { from { transform: translateX(-100%); } to { transform: none; } }
+
+/* --------------------------------------------------------- 滚动条（细） */
+[data-main-scroll-area] { scrollbar-width: thin; scrollbar-color: color-mix(in oklch, var(--muted-foreground) 35%, transparent) transparent; }
+
+/* ---------------------------------------------- hero 文案入场（首屏 1 次） */
+@media (prefers-reduced-motion: no-preference) {
+  .v2-hero-enter { animation: v2-hero-in .5s cubic-bezier(.25, .46, .45, .94) both; }
+  .v2-hero-enter-1 { animation-delay: .1s; }
+  .v2-hero-enter-2 { animation-delay: .15s; }
+  .v2-hero-enter-3 { animation-delay: .2s; }
+}
+@keyframes v2-hero-in {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ------------------------------------------------ AspectRatio 的多档比例
+   对应它 FeaturedCarousel 的 getAspectRatio()：桌面 9/4、平板 16/9、手机 4/3 */
+.v2-hero-ar { position: relative; aspect-ratio: 9 / 4; }
+@media (max-width: 1023px) { .v2-hero-ar { aspect-ratio: 16 / 9; } }
+@media (max-width: 767px)  { .v2-hero-ar { aspect-ratio: 4 / 3; } }
+/* MediaPosterCard 的默认 aspectRatio = 2/3 */
+.v2-poster-ar { aspect-ratio: 2 / 3; }
+
+/* 滚动时侧栏整体让位（对应它的 hidden prop：gap 归零 + container 平移 + inner 淡出） */
+.v2-side-off [data-slot='sidebar-gap'] { width: 0 !important; }
+.v2-side-off [data-slot='sidebar-container'] {
+  pointer-events: none; transform: translateX(-100%); opacity: 0;
+}
+.v2-side-off [data-slot='sidebar-inner'] { opacity: 0; }
+[data-slot='sidebar-container'] { transition: transform .2s ease-out, opacity .2s ease-out, top .2s ease-out, width .2s linear; }
+
+/* ------------------------------------------------------------------------
+   产物缺失的工具类兜底
+   base.css 是按它自身源码「按需生成」的产物，模板里用到但那边没出现过的类
+   不会存在。这里按 Tailwind 默认值补齐，颜色一律引用它的变量。
+   ------------------------------------------------------------------------ */
+.appearance-none { appearance: none; }
+.flex-none { flex: none; }
+.z-0 { z-index: 0; }
+.pb-2 { padding-bottom: .5rem; }
+.bottom-5 { bottom: 1.25rem; }
+.right-5 { right: 1.25rem; }
+.max-w-\[420px\] { max-width: 420px; }
+.hover\:-translate-y-0\.5:hover { transform: translateY(-.125rem); }
+.hover\:bg-muted\/60:hover { background-color: color-mix(in oklab, var(--muted) 60%, transparent); }
+.focus\:bg-muted:focus { background-color: var(--muted); }
+.focus\:border-border:focus { border-color: var(--border); }
+.border-border\/0 { border-color: transparent; }
+.text-amber-950 { color: #3f1d0b; }
+.bg-yellow-400\/95 { background-color: rgb(250 204 21 / .95); }
+
+/* 主题图标切换（它的 dark: 变体基于 .dark 类） */
+html.dark .dark\:hidden { display: none; }
+html.dark .dark\:block { display: block; }
+
+/* icon 折叠态宽度（对应 group-data-[collapsible=icon] 的两个 calc 宽度） */
+[data-collapsible='icon'] > [data-slot='sidebar-gap'] {
+  width: calc(var(--sidebar-width-icon) + 1rem);
+}
+[data-collapsible='icon'] > [data-slot='sidebar-container'] {
+  width: calc(var(--sidebar-width-icon) + 1rem + 2px);
+}
+[data-collapsible='icon'] .peer\/menu-button {
+  width: 2rem; height: 2rem; padding: .5rem;
+}
+
+/* 手机端顶栏减负：品牌文字收起，避免与搜索框/语言/返回按钮一起横向溢出 */
+@media (max-width: 767px) {
+  /* hero 改成固定高度，给标题/简介/按钮留出纵向空间（4:3 会太扁） */
+  .v2-hero-ar { aspect-ratio: auto; min-height: 380px; }
+}
+
+/* ============ 侧栏选中态（对齐原版 bg-sidebar-primary + text-sidebar-primary-foreground） ============ */
+.v2-sel[data-sel='1'] { opacity: 1; }
+a.is-current,
+a.is-current:hover { color: var(--sidebar-primary-foreground); }
+
+/* ============ 移动端搜索展开：品牌区/工具区淡出（原版 -translate-x-4 / translate-x-4 + opacity-0） ============ */
+.v2-brand, .v2-tools { transition: opacity .2s ease-out, transform .2s ease-out; }
+#v2-navinner.is-msearch .v2-brand { opacity: 0; transform: translateX(-1rem); pointer-events: none; }
+#v2-navinner.is-msearch .v2-tools { opacity: 0; transform: translateX(1rem); pointer-events: none; }
+
+/* 抽屉菜单（对齐原版 SidebarMenu gap-2 / 分组标签） */
+.v2-drawer-panel .v2-dmenu { display: flex; flex-direction: column; gap: .5rem; }
+
+/* =========================================================================
+   播放页（/v2/watch/...）—— 播放内核复用 assets/player.js，这里只负责皮：
+   分集卡的 DOM 是 player.js 生成的（.ep-card 一套），所以必须按它的
+   class 名写样式，不能换成 v2 自己的命名。
+
+   布局对齐参考站：左侧播放器 + 信息，右侧独立滚动的「选集」面板。
+   ========================================================================= */
+.v2-watch .v2-toast { display: none; }
+.v2-watch .v2-toast.show { display: flex; animation: v2-toast-in 0.18s ease-out; }
+@keyframes v2-toast-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ---------------------------------------------------------------- 左右两栏 */
+/* 参考站右栏约 380px（1080 窗口里 360 左右），这里按 rem 给 23rem≈368px，
+   比原先 20rem 宽一档，两列卡片才不会挤。 */
+.v2-watch-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 23rem;
+  gap: 1.25rem;
+  align-items: start;
+}
+.v2-watch-main { min-width: 0; }
+
+/* 右侧选集面板：sticky 跟随，自身滚动，不把整页撑高 */
+.v2-ep-panel {
+  position: sticky;
+  /* 顶栏 4rem + 间距；滚动收起顶栏时也不会盖住 */
+  top: .5rem;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 7rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  overflow: hidden;
+}
+.v2-ep-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding: .7rem .85rem;
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+.v2-ep-panel-title { font-size: .95rem; font-weight: 600; }
+.v2-ep-panel-count { font-size: .75rem; color: var(--muted-foreground); }
+
+/* 分集网格：两列小卡片，容器自己滚 */
+.v2-ep-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+  padding: .75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+/* 滚动条收窄，避免在窄面板里显得笨重 */
+.v2-ep-grid { scrollbar-width: thin; }
+.v2-ep-grid::-webkit-scrollbar { width: 6px; }
+.v2-ep-grid::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--foreground) 22%, transparent);
+  border-radius: 3px;
+}
+
+/* ------------------------------------------------------------ 单个分集卡 */
+.v2-watch .ep-card {
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+  width: 100%;
+  padding: .35rem;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius) - 4px);
+  background: transparent;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+.v2-watch .ep-card:hover {
+  background: color-mix(in oklab, var(--foreground) 7%, transparent);
+}
+.v2-watch .ep-card.current {
+  border-color: var(--sidebar-primary);
+  background: color-mix(in oklab, var(--sidebar-primary) 12%, transparent);
+}
+
+/* 封面 16:9，集号徽标压右下角 */
+.v2-watch .ep-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: calc(var(--radius) - 6px);
+  background: var(--muted);
+}
+.v2-watch .ep-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.v2-watch .ep-thumb .num {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+/* 集号徽标 */
+.v2-watch .ep-badge {
+  position: absolute;
+  right: .25rem;
+  bottom: .25rem;
+  padding: 0 .3rem;
+  border-radius: 4px;
+  background: rgb(0 0 0 / .72);
+  color: #fff;
+  font-size: 10px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.v2-watch .ep-card.current .ep-badge { background: var(--sidebar-primary); color: var(--sidebar-primary-foreground, #fff); }
+
+/* 当前集封面上的播放角标 */
+.v2-watch .ep-thumb .play-mini {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / .35);
+}
+.v2-watch .ep-thumb .play-mini svg { width: .8rem; height: .8rem; fill: #fff; }
+
+.v2-watch .ep-info {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 0 .1rem .1rem;
+}
+.v2-watch .ep-num { font-size: 11px; color: var(--muted-foreground); }
+.v2-watch .ep-card.current .ep-num { color: var(--sidebar-primary); font-weight: 600; }
+.v2-watch .ep-name {
+  font-size: 12px;
+  font-weight: 500;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+.v2-watch .ep-meta {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------------- 响应式 */
+/* 中等宽度：右栏收窄 */
+@media (max-width: 1100px) {
+  .v2-watch-layout { grid-template-columns: minmax(0, 1fr) 16rem; }
+}
+/* 平板及以下：右栏落到播放器下方，取消 sticky 与内部滚动（避免双重滚动） */
+@media (max-width: 900px) {
+  .v2-watch-layout {
+    display: flex;
+    flex-direction: column;
+    /* 必须重置 align-items：桌面 grid 用的是 align-items:start，
+       换成 flex-direction:column 后它变成「水平方向左对齐且不拉伸」，
+       子项只按内容宽度收缩 —— 实测播放器从 332px 塌到 176px（约一半）。
+       stretch 才能让主栏和选集面板都占满整宽。 */
+    align-items: stretch;
+    gap: .75rem;
+  }
+  .v2-watch-main { width: 100%; }
+  .v2-ep-panel { position: static; max-height: none; width: 100%; }
+  .v2-ep-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); overflow: visible; }
+}
+@media (max-width: 640px) {
+  /* 参考站手机端是 2 列：3 列时卡片只有 ~105px，封面和集名都缩得看不清。
+     2 列时每张约 160px，跟参考站一致。 */
+  .v2-ep-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; padding: .6rem; }
+  .v2-watch .ep-name { font-size: 12px; }
+  .v2-watch .ep-num { font-size: 11px; }
+  .v2-watch .ep-meta { font-size: 11px; }
+  .v2-watch .ep-badge { font-size: 10px; }
+}
+@media (max-width: 360px) {
+  .v2-ep-grid { gap: .4rem; padding: .5rem; }
+}
+
+/* 状态点的异常态（player.js 会加 .bad） */
+.v2-watch #status.bad i { background: #ef4444; }
+
+/* 播放器手机端：ArtPlayer 自带控件条比旧站宽，窄屏会顶出视口。
+   与旧版 app.css 的做法一致 —— 收起次要按钮，只留播放/进度/设置/全屏。 */
+@media (max-width: 480px) {
+  .v2-watch .art-control-volume,
+  .v2-watch .art-control-pip,
+  .v2-watch .art-control-playbackRate,
+  .v2-watch .art-control-fullscreenWeb { display: none !important; }
+  .v2-watch .art-control { padding: 0 5px !important; }
+  .v2-watch .art-controls-right { gap: 2px !important; }
+}
+
+/* 极窄屏（360px 级）：顶栏搜索框 + 语言下拉 + 返回旧版加起来放不下，
+   优先保住导航与搜索，语言切换走设置页。 */
+@media (max-width: 380px) {
+  #v2-navwrap label:has(select[data-v2-lang]) { display: none; }
+}
+
+/* ==========================================================================
+   v2 播放页：舞台宽度 + 播放器内浮层
+   刻意不依赖 Tailwind 工具类 —— assets/v2/base.css 是参考站的编译产物，
+   bottom-16 / max-w-[...] 这类未必收录，写死才可靠。也不依赖主题变量：
+   播放器里永远是深色画面，浮层用固定深色玻璃底 + 白字，亮暗主题都清楚。
+   ========================================================================== */
+/* 播放器尺寸：保持严格 16:9，宽度取三者最小值 —— 内容区宽 / 视口高度装得下的宽 / 1000px 上限。
+   以前用 max-h 直接压高度，容器被压成 2.2:1，视频只能居中留左右黑边，看着很突兀。
+   注意：只收播放器和他下面那排控制条，页面其余内容（返回详情、标题、分集）仍是满宽。
+   手机端（≤900px）不受 70dvh 限制：竖屏时 70dvh*16/9 远大于宽度，本来就不会触发；
+   但平板/横屏会，而且那时画面太小。窄屏下直接铺满容器宽度。 */
+.v2-watch #player-shell,
+.v2-watch #player-bar { width: min(100%, calc(70dvh * 16 / 9), 1000px); margin-inline: auto; }
+@supports not (height: 1dvh) {
+  .v2-watch #player-shell,
+  .v2-watch #player-bar { width: min(100%, calc(70vh * 16 / 9), 1000px); }
+}
+@media (max-width: 900px) {
+  .v2-watch #player-shell,
+  .v2-watch #player-bar { width: 100%; max-width: 100%; }
+}
+
+/* 续播提示：固定贴播放器左下（控制条上方），不再靠 Tailwind 定位 */
+.v2-watch #resume-toast {
+  position: absolute; left: 12px; bottom: 68px; z-index: 25;
+  display: none; align-items: center; gap: 10px;
+  max-width: calc(100% - 24px);
+  padding: 8px 10px 8px 12px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 10px;
+  background: rgb(10 13 22 / 0.94);
+  color: #fff; font-size: 12.5px; line-height: 1.35;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.45);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+}
+.v2-watch #resume-toast.show { display: flex; animation: v2-toast-in 0.18s ease-out; }
+.v2-watch #resume-toast #resume-text { min-width: 0; }
+.v2-watch #resume-toast button {
+  flex: none; border: 0; border-radius: 6px; padding: 5px 11px;
+  font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.v2-watch #resume-toast #resume-restart { background: #fff; color: #0a0a0a; }
+.v2-watch #resume-toast #resume-dismiss { background: transparent; color: rgb(255 255 255 / 0.6); padding: 4px 6px; font-size: 14px; line-height: 1; }
+.v2-watch #resume-toast #resume-dismiss:hover { color: #fff; }
+@media (max-width: 640px) {
+  /* 手机窄屏、播放器本来就矮：提示挪到顶部（此时左上「正在播放」是隐藏的），
+     免得压在中间播放键和底部控制条之间 */
+  .v2-watch #resume-toast { top: 10px; bottom: auto; font-size: 12px; gap: 8px; }
+}
+
+/* 流媒体信息面板（player.js 生成 .vi-panel / .vi-row / .vi-k / .vi-v） */
+.v2-watch .art-info { display: none !important; }
+.v2-watch .vi-panel {
+  position: absolute; top: 12px; left: 12px; z-index: 50;
+  display: none; width: max-content;
+  max-width: min(640px, calc(100% - 24px));
+  /* 手机上 10 行内容会超过播放器高度：限制高度并可滚动，标题条 sticky 保证 ✕ 永远可见 */
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.94);
+  color: #fff; text-align: left;
+  /* 原来是 none —— 关闭按钮根本点不动，这里必须能接收事件 */
+  pointer-events: auto;
+  box-shadow: 0 8px 26px rgb(0 0 0 / 0.45);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 12px; line-height: 1.6;
+}
+.v2-watch .vi-panel.show { display: block; }
+.v2-watch .vi-row { display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); gap: 10px; }
+.v2-watch .vi-k { text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgb(255 255 255 / 0.95); }
+.v2-watch .vi-v { text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .v2-watch .vi-panel { top: 10px; left: 10px; max-width: calc(100% - 20px); font-size: 10.5px; line-height: 1.5; }
+}
+
+/* 手机端：面板铺满播放器宽度并允许滚动，标题条固定在顶部 */
+@media (max-width: 640px) {
+  .v2-watch .vi-panel {
+    top: 6px; left: 6px; right: 6px;
+    width: auto; max-width: none;
+    max-height: calc(100% - 12px);
+    font-size: 11px; line-height: 1.5;
+    padding: 6px 10px;
+  }
+  .v2-watch .vi-panel .vi-row { gap: 6px; align-items: baseline; }
+  .v2-watch .vi-panel .vi-k { flex: 0 0 42%; }
+  .v2-watch .vi-panel .vi-v { flex: 1 1 auto; word-break: break-word; }
+  /* 面板打开时压住 ArtPlayer 的进度条与时间 */
+  .v2-watch .vi-panel { z-index: 999; }
+}
+
+/* 滚动离开播放器时的浮动小窗（player.js 给 .art-video-player 加 .nova-float）
+ * 用 position: fixed 而不是系统画中画：iOS 没有该 API，Android 需要用户手势，
+ * 滚动触发的 requestPictureInPicture 一定被拒。 */
+.art-video-player.nova-float {
+  position: fixed !important;
+  top: auto !important;
+  left: auto !important;
+  /* 位置走变量：拖拽时由 JS 写 --nova-float-x/y 并把 r/b 置 auto；
+   * 用 !important 的 var() 是因为行内样式斗不过普通 !important 声明。 */
+  right: var(--nova-float-r, 12px) !important;
+  bottom: var(--nova-float-b, 18px) !important;
+  left: var(--nova-float-x, auto) !important;
+  top: var(--nova-float-y, auto) !important;
+  width: min(240px, 54vw) !important;
+  height: auto !important;
+  aspect-ratio: 16 / 9;
+  height: var(--nova-float-h, auto) !important;   /* 老浏览器没有 aspect-ratio，用 JS 算的高度兜底 */
+  z-index: 2147482000;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / .18);
+  box-shadow: 0 14px 36px rgb(0 0 0 / .55);
+  background: #000;
+}
+/* 容器尺寸被 CSS 改小后，video 必须按原比例缩放，否则画面会被拉扁 */
+.art-video-player.nova-float video,
+.art-video-player.nova-float .art-video {
+  object-fit: contain !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+/* 浮动时不需要大控制条，只留进度条即可 */
+.art-video-player.nova-float .art-bottom { --art-bottom-gap: 4px; }
+@media (max-width: 640px) {
+  /* 手机端：下滑时播放器吸在顶部、整宽显示（原尺寸比例），不缩成小窗。
+   * 拖拽过之后 --nova-float-x/y 有值，就变成按拖到的位置摆放。 */
+  .art-video-player.nova-float {
+    top: var(--nova-float-y, 8px) !important;
+    left: var(--nova-float-x, 8px) !important;
+    right: var(--nova-float-r, 8px) !important;
+    bottom: var(--nova-float-b, auto) !important;
+    width: var(--nova-float-w, auto) !important;
+    height: var(--nova-float-h, auto) !important;
+    border-radius: 8px;
+  }
+}
+
+/* 浮窗顶部 28px 是拖动区（与 player.js 的 DRAG_BAND 对应），给一点视觉暗示 */
+.art-video-player.nova-float { cursor: grab; }
+.art-video-player.nova-float:active { cursor: grabbing; }
+.art-video-player.nova-float::after {
+  content: "";
+  position: absolute;
+  top: 0; left: 50%;
+  width: 34px; height: 4px;
+  margin-left: -17px;
+  margin-top: 5px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / .55);
+  pointer-events: none;
+  transition: opacity .2s;
+}
+.art-video-player.nova-float:hover::after { opacity: 1; }
+
+/* 手机端设置面板：改成「底部弹层」（bottom sheet）。
+ *
+ * 为什么必须在 DOM 上搬家，而不是继续用 CSS 调位置：
+ *   1) 面板原本在 .art-settings 内，而 .art-settings 在 .art-bottom 内；
+ *      .art-bottom 是 position:absolute + inset:0 + overflow:hidden 的整层遮罩，
+ *      且内部 .art-controls 被 translateY(--art-bottom-offset) 往下推，
+ *      所以 bottom:0 贴的是一条被推歪的边 —— 面板顶部必然顶出可视区被裁。
+ *   2) .art-video-player 本身也是 overflow:hidden。
+ *   3) 想把 .art-settings 改成 position:fixed 绕开？不行 —— 只要任意祖先有
+ *      transform / filter / will-change，fixed 就会退化成相对该祖先定位
+ *      （ArtPlayer 在动画里恰好会写这些），实测面板会跑到文档流底部。
+ *
+ * 所以 player.js 里 fitSettingPanel() 在窄屏时把面板**物理移到 <body> 下**，
+ * 这里只负责给它一套独立、完整的弹层样式。关闭时再搬回去，不影响 ArtPlayer 逻辑。
+ * 这样无论播放器多小、祖先怎么变换，面板都稳定贴在实际视口底部。 */
+
+/* 挂在 body 下的**容器**（player.js 给 .art-settings 加的 .nova-sheet 标记）
+ *
+ * 为什么搬容器、不搬 .art-setting-panel：
+ *   设置菜单是 .art-settings 里装着多个 .art-setting-panel（一级菜单 + 每个
+ *   selector 子菜单一个）。ArtPlayer 点一级项时 render(子项) 会把缓存的子面板
+ *   appendChild 回同一个容器，用 .art-current 控制显示。
+ *   搬单个面板 → 子面板仍回到播放器小框里（「子菜单点不动」），
+ *   且 ArtPlayer 的焦点判定 C(e,$player) 变 false → emit('blur') 直接关掉菜单。
+ *   搬容器 → 所有子面板、appendChild、焦点判定全部照旧成立。
+ *
+ * 对齐参考站：弹层**贴着播放器底边**、从下往上展开，宽度跟播放器一致，
+ * 遮罩只覆盖播放器所在的列。几何由 player.js 按播放器实测 rect 写进 CSS 变量。 */
+@media (max-width: 640px) {
+  .art-settings.nova-sheet {
+    display: flex !important;
+    flex-direction: column;
+    position: fixed !important;
+    /* --nova-sheet-left / -width / -bottom / -maxh 由 player.js 按播放器实测值写入 */
+    left: var(--nova-sheet-left, 0) !important;
+    right: auto !important;
+    width: var(--nova-sheet-width, 100%) !important;
+    max-width: var(--nova-sheet-width, 100%) !important;
+    top: auto !important;
+    bottom: var(--nova-sheet-bottom, 0) !important;
+    /* 高度用 maxh（播放器底边→视口顶）。不要用固定 height：ArtPlayer 的 resize()
+     * 会给容器写 inline height=行数×35，加上我们的 padding 后里层面板被挤出去，
+     * 子菜单会渲染到容器下边界之外（实测 y 306~592 全在可视区外）。
+     * 这里让容器自己按 max-height 撑开，里层面板 flex 填满。 */
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: min(var(--nova-sheet-maxh, 72dvh), 620px) !important;
+    box-sizing: border-box !important;
+    /* 容器本身不滚动，滚动交给里层当前面板 */
+    overflow: hidden !important;
+    z-index: 2147482500 !important;
+    border-radius: 12px 12px 0 0;
+    padding: 0 4px max(6px, env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 30px rgb(0 0 0 / .6);
+    background: rgb(0 0 0 / .94) !important;
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    transition: none !important;
+  }
+  /* 容器搬到 <body> 之后，ArtPlayer 自带的
+   * `.art-video-player .art-settings .art-setting-panel { display:none }`
+   * 和 `.art-setting-panel.art-current { display:flex }` 全部失效 ——
+   * 结果是所有子面板（一级 + 每个 selector 的子菜单）同时显示。
+   * 这里把这套「只有 .art-current 可见」的基础规则补回来。 */
+  .art-settings.nova-sheet .art-setting-panel {
+    display: none;
+    flex-direction: column;
+  }
+  .art-settings.nova-sheet .art-setting-panel.art-current {
+    display: flex !important;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100% !important;
+    max-height: 100%;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding-top: 0 !important;
+  }
+  /* 每行给足点击热区，避免文字被挤成多行 */
+  .art-settings.nova-sheet .art-setting-item {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    min-height: 44px !important;
+    height: 44px !important;
+    padding: 0 8px !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: none;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    cursor: pointer;
+  }
+  /* 左右两栏的 flex 布局也被同一条失效规则带走了，补回来 */
+  .art-settings.nova-sheet .art-setting-item .art-setting-item-left {
+    display: flex !important;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 1;
+    gap: 5px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .art-settings.nova-sheet .art-setting-item .art-setting-item-right {
+    display: flex !important;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .art-settings.nova-sheet .art-setting-item.art-current { color: var(--art-theme, #ff4757); }
+  .art-settings.nova-sheet .art-setting-item .art-icon-check { visibility: hidden; height: 15px; }
+  .art-settings.nova-sheet .art-setting-item.art-current .art-icon-check { visibility: visible; }
+  .art-settings.nova-sheet .art-setting-item .art-setting-item-left-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .art-settings.nova-sheet .art-setting-item .art-setting-item-right-tooltip {
+    white-space: nowrap;
+    color: #ffffff80;
+    /* 长提示（「滚到页面别处时，播放器吸在屏幕顶部继续播放」）在 324px 宽里
+     * 会和左侧标题叠在一起。让它可收缩、超长省略，并留出最小呼吸距离。 */
+    min-width: 0;
+    flex: 0 1 auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 52%;
+  }
+  /* 子菜单的「返回」行同样给足热区 */
+  .art-settings.nova-sheet .art-setting-item-back {
+    border-bottom: 1px solid rgb(255 255 255 / .12) !important;
+  }
+  /* 关闭按钮：浮在弹层右上角，不参与布局（之前完全没有关闭入口） */
+  .nova-sheet-close {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: rgb(255 255 255 / .12);
+    color: #fff;
+    cursor: pointer;
+    z-index: 3;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .nova-sheet-close:hover, .nova-sheet-close:active { background: rgb(255 255 255 / .2); }
+  .nova-sheet-close svg { display: block; }
+  /* 遮罩盖住播放器 + 弹层向上展开的区域，避免点到后面看不见的内容 */
+  .nova-sheet-veil {
+    position: fixed;
+    left: var(--nova-sheet-left, 0);
+    width: var(--nova-sheet-width, 100%);
+    top: 0;
+    bottom: var(--nova-sheet-bottom, 0);
+    z-index: 2147482400;
+    background: rgb(0 0 0 / .55);
+  }
+}
+
+/* 桌面端不需要搬移：恢复成 ArtPlayer 原生下拉样式即可（此处不加任何覆盖，
+ * 让 .art-settings 自己的定位生效）。搬走的节点在 fitSettingPanel 里会被放回。 */
+
+/* 手机端控制条：默认 46px 一个按钮，390 视口下右侧设置/全屏键会被挤出播放器
+ * （实测溢出 19px，全屏键只剩一半）。缩到 36px 并压掉多余间距。 */
+@media (max-width: 640px) {
+  .art-video-player .art-control {
+    min-width: 36px !important;
+    padding-left: 2px !important;
+    padding-right: 2px !important;
+  }
+  .art-video-player .art-controls-right { gap: 0 !important; }
+  .art-video-player .art-controls-left { gap: 0 !important; }
+  .art-video-player .art-controls .art-control-time { min-width: 0 !important; padding: 0 4px !important; }
+}
+
+
+/* ---------------------------------------------------------------- 手机端设置入口
+ *
+ * 播放器控制条里的齿轮在 390px 宽、188px 高的小播放器里又小又难点，点开后
+ * 那个浮层还会盖住半个画面。手机端改成播放器下方的一组原生下拉框：
+ * 选中即生效，不弹面板，交互和系统表单一致。桌面端仍用播放器内的齿轮。 */
+.v2-setting-bar { display: none; }
+
+@media (max-width: 640px) {
+  .art-video-player .art-control-setting { display: none !important; }
+  /* 窄屏下播放器「内部」的设置容器一律不显示（见上一段注释）。 */
+  .art-video-player .art-settings { display: none !important; }
+
+  .v2-setting-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+    margin-top: 10px;
+  }
+  .v2-setting-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    min-width: 0;
+    /* 行高压到 40px：5 个字段排 3 行，正好不把下面的标题挤出屏幕 */
+    height: 40px;
+    padding: 0 8px;
+    border: 1px solid var(--border, rgb(255 255 255 / .12));
+    border-radius: 10px;
+    background: var(--card, rgb(255 255 255 / .04));
+  }
+  /* 没有可选项的字段（比如该片没有字幕）直接不占位 */
+  .v2-setting-field.is-empty { display: none; }
+  .v2-setting-field-head {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    flex: 1 1 auto;
+    font-size: 11px;
+    line-height: 1;
+    color: var(--muted-foreground, rgb(255 255 255 / .55));
+  }
+  .v2-setting-field-head span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* 原生 select：去掉浏览器默认外观，做成深色胶囊 */
+  .v2-setting-select {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+    flex: 0 0 auto;
+    min-width: 0;
+    max-width: 58%;
+    padding: 4px 20px 4px 4px;
+    border: 0;
+    border-radius: 6px;
+    background-color: transparent;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-opacity='.55' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 2px center;
+    background-size: 13px 13px;
+    color: var(--foreground, #fff);
+    font: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  .v2-setting-select option { background: #111; color: #fff; }
+  .v2-setting-select:focus-visible { outline: 2px solid var(--art-theme, #ff4757); outline-offset: 1px; }
+}
+
+/* 生效提示：底部小幅淡入淡出，不挡操作 */
+.v2-setting-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translate(-50%, 8px);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / .82);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .18s ease, transform .18s ease;
+  z-index: 2147483000;
+}
+.v2-setting-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* 手机端面板已经改成独立浮层（见上），不再需要 nova-panel-open 这层补丁。
+ * 保留一条兜底：万一旧版本 JS 还在加这个 class，别让它把播放器搞成 overflow:visible
+ * 露出黑边。 */
+@media (max-width: 640px) {
+  .art-video-player.nova-panel-open {
+    overflow: hidden !important;
+  }
+}
+
+/* 吸顶后留在原位的占位块：只占高度，不显示 */
+.nova-float-placeholder {
+  width: 100%;
+  pointer-events: none;
+  visibility: hidden;
+}
+
+/* ============================================================
+ * 对齐参考站（OuonnkiTV）的动效细节
+ * ============================================================ */
+
+/* 1) 路由切换过渡：对应 AnimatedOutlet + pageVariants
+ *    initial {opacity:0, y:8px, blur:4px} → animate，300ms ease-out-quad
+ *
+ * 注意 fill-mode 用 forwards 而不是 both：
+ *   只要这个元素上还残留 transform / filter（哪怕值是 translateY(0) 和 blur(0)），
+ *   它就会成为后代 position:fixed 的**包含块**，导致播放器吸顶后按这个容器
+ *   而不是按视口定位 —— 真机/实测表现就是「position:fixed 写对了，但画面跑到
+ *   视口外（top=-600）」。动画播完后由 JS（playPageTransition）摘掉这个 class，
+ *   元素回到没有 transform 的状态，fixed 才真正相对视口。 */
+@keyframes v2-page-in {
+  from { opacity: 0; transform: translateY(8px); filter: blur(4px); }
+  to   { opacity: 1; transform: translateY(0);   filter: blur(0); }
+}
+#gray-view.v2-page-in {
+  animation: v2-page-in 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+}
+/* 动画结束后彻底移除 transform/filter，避免污染 fixed 定位。
+ * （class 由 JS 在 animationend 时摘掉，这里再做一层兜底无关；见 gray.js） */
+
+/* 2) 全局回到顶部按钮：对应 BackToTopButton
+ *    滚动超过阈值后淡入 + 上移 8px 出现 */
+#v2-backtop {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.75rem;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  border: 1px solid var(--border, rgb(0 0 0 / .1));
+  background: var(--background, #fff);
+  color: var(--foreground, #111);
+  box-shadow: 0 6px 20px rgb(0 0 0 / .18);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(8px);
+  pointer-events: none;
+  transition: opacity .2s ease, transform .2s ease, background-color .2s ease;
+}
+#v2-backtop.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+#v2-backtop:hover { background: var(--accent, rgb(0 0 0 / .06)); }
+#v2-backtop:active { transform: scale(.94); }
+@media (max-width: 640px) {
+  #v2-backtop { right: .875rem; bottom: 5.5rem; width: 2.25rem; height: 2.25rem; }
+}
+
+/* 3) 骨架屏：对应 ui/skeleton.tsx（animate-pulse + bg-muted） */
+@keyframes v2-pulse { 0%,100% { opacity: 1 } 50% { opacity: .5 } }
+.v2-skeleton {
+  background: var(--muted, rgb(0 0 0 / .06));
+  border-radius: calc(var(--radius, .625rem) - 2px);
+  animation: v2-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* 首屏加载：对齐参考站 LoadingFallback（Logo + 站名 + 无限进度条） */
+#v2-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--background, #fff);
+  color: var(--foreground, #111);
+  transition: opacity .3s ease, visibility .3s ease;
+}
+#v2-splash.is-hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+.v2-splash-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .75rem;
+  transform: translateY(-25%);
+}
+.v2-splash-name { font-size: 1.25rem; font-weight: 700; letter-spacing: .1em; }
+.v2-splash-bar {
+  width: 7.5rem;
+  height: .25rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--primary, #111) 20%, transparent);
+}
+.v2-splash-bar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--primary, #111);
+  transform-origin: left;
+  animation: v2-progress-indeterminate 1.5s infinite ease-in-out;
+}
+@keyframes v2-progress-indeterminate {
+  0%   { transform: translateX(-100%) scaleX(.2); }
+  50%  { transform: translateX(0%)   scaleX(.4); }
+  100% { transform: translateX(100%) scaleX(.2); }
+}
